@@ -267,12 +267,18 @@ final class DefaultControllerFactory implements ControllerFactory {
                 return;
             }
             controllerHolder.controller.run();
-            for (InformerKey<ApiType> informerKey : resourceEventHandlers.keySet()) {
-                resourceEventHandlers.get(informerKey).enable();
-                SharedIndexInformer<ApiType> informer = getInformer(informerKey);
-                if (informer != null) {
-                    informer.resyncListeners();
-                }
+            resourceEventHandlers.values().forEach(handler -> handler.enable(session));
+        }
+
+        // The informer may have delivered the initial list before this controller became leader.
+        // Replay only to this controller, outside the lifecycle lock since filters are user code.
+        for (var entry : resourceEventHandlers.entrySet()) {
+            if (leadershipSession.get() != session) {
+                return;
+            }
+            SharedIndexInformer<ApiType> informer = getInformer(entry.getKey());
+            if (informer != null) {
+                entry.getValue().replay(session, informer.getIndexer().list());
             }
         }
     }

@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
@@ -45,7 +45,9 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
     private final BiPredicate<ApiType, ApiType> onUpdateFilterPredicate;
     @Nullable
     private final BiPredicate<ApiType, Boolean> onDeleteFilterPredicate;
-    private final AtomicBoolean enabled = new AtomicBoolean(false);
+    // A filter may span leadership changes. Check its session again when adding to the queue.
+    private final Object lifecycleLock = new Object();
+    private volatile @Nullable Object activeSession;
 
     ControllerResourceEventHandler(WorkQueue<Request> workQueue,
                                    @Nullable Predicate<ApiType> onAddFilterPredicate,
@@ -57,41 +59,76 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
         this.onDeleteFilterPredicate = onDeleteFilterPredicate;
     }
 
-    void enable() {
-        enabled.set(true);
+    void enable(Object session) {
+        synchronized (lifecycleLock) {
+            activeSession = session;
+        }
     }
 
     void disable() {
-        enabled.set(false);
+        synchronized (lifecycleLock) {
+            activeSession = null;
+        }
+    }
+
+    /**
+     * Delivers the cached resources as adds for this leadership session.
+     * As with live events, a failing user filter only skips the resource it was evaluating.
+     *
+     * @param session the leadership session that started this controller
+     * @param resources the informer's cached resources
+     */
+    void replay(Object session, List<ApiType> resources) {
+        for (ApiType resource : resources) {
+            if (session != activeSession) {
+                return;
+            }
+            try {
+                onAdd(resource, session);
+            } catch (RuntimeException e) {
+                LOG.error("Failed to handle a cached resource on controller startup", e);
+            }
+        }
     }
 
     @Override
     public void onAdd(ApiType object) {
-        if (enabled.get() && (onAddFilterPredicate == null || onAddFilterPredicate.test(object))) {
-            add(object);
+        onAdd(object, activeSession);
+    }
+
+    // Startup and the informer can deliver events concurrently. Run this handler's filters serially.
+    private synchronized void onAdd(ApiType object, @Nullable Object session) {
+        if (session != null && session == activeSession && (onAddFilterPredicate == null || onAddFilterPredicate.test(object))) {
+            add(object, session);
         }
     }
 
     @Override
-    public void onUpdate(ApiType oldObject, ApiType newObject) {
-        if (enabled.get() && (onUpdateFilterPredicate == null || onUpdateFilterPredicate.test(oldObject, newObject))) {
-            add(newObject);
+    public synchronized void onUpdate(ApiType oldObject, ApiType newObject) {
+        Object session = activeSession;
+        if (session != null && (onUpdateFilterPredicate == null || onUpdateFilterPredicate.test(oldObject, newObject))) {
+            add(newObject, session);
         }
     }
 
     @Override
-    public void onDelete(ApiType object, boolean deletedFinalStateUnknown) {
-        if (enabled.get() && (onDeleteFilterPredicate == null || onDeleteFilterPredicate.test(object, deletedFinalStateUnknown))) {
-            add(object);
+    public synchronized void onDelete(ApiType object, boolean deletedFinalStateUnknown) {
+        Object session = activeSession;
+        if (session != null && (onDeleteFilterPredicate == null || onDeleteFilterPredicate.test(object, deletedFinalStateUnknown))) {
+            add(object, session);
         }
     }
 
-    private void add(ApiType object) {
+    private void add(ApiType object, Object session) {
         V1ObjectMeta metadata = object.getMetadata();
         if (metadata == null) {
             LOG.warn("Skipped processing of kubernetes object since there is no metadata: {}", object);
         } else {
-            workQueue.add(new Request(metadata.getName(), metadata.getNamespace()));
+            synchronized (lifecycleLock) {
+                if (session == activeSession) {
+                    workQueue.add(new Request(metadata.getName(), metadata.getNamespace()));
+                }
+            }
         }
     }
 }
