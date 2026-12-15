@@ -2,11 +2,6 @@ plugins {
     id 'groovy-gradle-plugin'
 }
 
-repositories {
-    mavenCentral()
-    gradlePluginPortal()
-}
-
 configurations {
     groovyCompiler {
         shouldResolveConsistentlyWith(configurations.testCompileClasspath)
