@@ -5,10 +5,13 @@ import io.micronaut.kubernetes.client.openapi.model.V1Pod
 import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.Request
 import io.micronaut.kubernetes.client.openapi.operator.workqueue.DefaultWorkQueue
 import spock.lang.Specification
+import spock.util.concurrent.PollingConditions
 
+import java.lang.management.ManagementFactory
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class ControllerResourceEventHandlerSpec extends Specification {
 
@@ -33,47 +36,97 @@ class ControllerResourceEventHandlerSpec extends Specification {
         queue.get() == new Request('accepted', 'ns')
     }
 
-    def 'a cached resource passing a slow add filter cannot enqueue work for a later leader'() {
+    def 'a delete with unknown final state is accepted by default and can be filtered out'() {
+        given:
+        def queue = new DefaultWorkQueue<Request>()
+        def handler = new ControllerResourceEventHandler(queue, null, null, filter)
+        handler.enable(new Object())
+
+        when:
+        handler.onDelete(pod('deleted'), true)
+
+        then:
+        queue.length() == expectedRequests
+
+        where:
+        expectedRequests | filter
+        1                | null
+        0                | { resource, unknown -> !unknown }
+    }
+
+    def 'a replay and a live #event waiting on its filter cannot enqueue work for a later leader'() {
         given:
         def filterEntered = new CountDownLatch(1)
         def releaseFilter = new CountDownLatch(1)
-        def executor = Executors.newSingleThreadExecutor()
+        def executor = Executors.newFixedThreadPool(2)
+        def replayThread = new AtomicReference<Thread>()
+        def callbackThread = new AtomicReference<Thread>()
         def queue = new DefaultWorkQueue<Request>()
         def cached = pod('cached')
-        def handler = new ControllerResourceEventHandler(queue, {
-            filterEntered.countDown()
-            assert releaseFilter.await(5, TimeUnit.SECONDS)
+        def live = pod('live')
+        def filtered = []
+        def handler = new ControllerResourceEventHandler(queue, { resource ->
+            filtered << resource.metadata.name
+            if (resource.is(cached)) {
+                replayThread.set(Thread.currentThread())
+                filterEntered.countDown()
+                assert releaseFilter.await(10, TimeUnit.SECONDS)
+            }
             true
-        }, null, null)
+        }, { old, updated ->
+            filtered << updated.metadata.name
+            true
+        }, { deleted, unknown ->
+            filtered << deleted.metadata.name
+            true
+        })
         def first = new Object()
         def second = new Object()
         queue.start()
         handler.enable(first)
 
         when:
-        def replay = executor.submit { handler.replay(first, [cached]) }
+        def replay = executor.submit { handler.replay(first, [cached, pod('next')]) }
         assert filterEntered.await(5, TimeUnit.SECONDS)
+        def callback = executor.submit {
+            callbackThread.set(Thread.currentThread())
+            deliver(handler, live)
+        }
+        new PollingConditions(timeout: 5).eventually {
+            def thread = callbackThread.get()
+            assert thread != null
+            assert ManagementFactory.threadMXBean.getThreadInfo(thread.threadId())?.lockOwnerId == replayThread.get().threadId()
+        }
         handler.disable()
         queue.shutdown()
         queue.start()
         handler.enable(second)
         releaseFilter.countDown()
         replay.get(5, TimeUnit.SECONDS)
+        callback.get(5, TimeUnit.SECONDS)
 
         then:
         queue.length() == 0
+        filtered == ['cached']
 
         when:
-        handler.replay(second, [cached])
+        deliver(handler, live)
 
         then:
+        filtered == ['cached', 'live']
         queue.length() == 1
-        queue.get() == new Request('cached', 'ns')
+        queue.get() == new Request('live', 'ns')
 
         cleanup:
         releaseFilter.countDown()
         executor.shutdownNow()
         queue.shutdown()
+
+        where:
+        event    | deliver
+        'add'    | { target, resource -> target.onAdd(resource) }
+        'update' | { target, resource -> target.onUpdate(resource, resource) }
+        'delete' | { target, resource -> target.onDelete(resource, false) }
     }
 
     private static V1Pod pod(String name) {

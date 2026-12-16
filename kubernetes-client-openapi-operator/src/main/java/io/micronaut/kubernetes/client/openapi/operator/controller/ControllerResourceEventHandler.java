@@ -25,7 +25,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -45,9 +47,9 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
     private final BiPredicate<ApiType, ApiType> onUpdateFilterPredicate;
     @Nullable
     private final BiPredicate<ApiType, Boolean> onDeleteFilterPredicate;
-    // A filter may span leadership changes. Check its session again when adding to the queue.
-    private final Object lifecycleLock = new Object();
-    private volatile @Nullable Object activeSession;
+    // Replay and live callbacks share filters. Leadership changes must not wait for user code.
+    private final Object filterLock = new Object();
+    private final AtomicReference<@Nullable Object> activeSession = new AtomicReference<>();
 
     ControllerResourceEventHandler(WorkQueue<Request> workQueue,
                                    @Nullable Predicate<ApiType> onAddFilterPredicate,
@@ -59,16 +61,12 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
         this.onDeleteFilterPredicate = onDeleteFilterPredicate;
     }
 
-    void enable(Object session) {
-        synchronized (lifecycleLock) {
-            activeSession = session;
-        }
+    synchronized void enable(Object session) {
+        activeSession.set(session);
     }
 
-    void disable() {
-        synchronized (lifecycleLock) {
-            activeSession = null;
-        }
+    synchronized void disable() {
+        activeSession.set(null);
     }
 
     /**
@@ -80,7 +78,7 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
      */
     void replay(Object session, List<ApiType> resources) {
         for (ApiType resource : resources) {
-            if (session != activeSession) {
+            if (session != activeSession.get()) {
                 return;
             }
             try {
@@ -93,29 +91,30 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
 
     @Override
     public void onAdd(ApiType object) {
-        onAdd(object, activeSession);
+        onAdd(object, activeSession.get());
     }
 
-    // Startup and the informer can deliver events concurrently. Run this handler's filters serially.
-    private synchronized void onAdd(ApiType object, @Nullable Object session) {
-        if (session != null && session == activeSession && (onAddFilterPredicate == null || onAddFilterPredicate.test(object))) {
-            add(object, session);
-        }
+    private void onAdd(ApiType object, @Nullable Object session) {
+        enqueueIfAccepted(object, session, () -> onAddFilterPredicate == null || onAddFilterPredicate.test(object));
     }
 
     @Override
-    public synchronized void onUpdate(ApiType oldObject, ApiType newObject) {
-        Object session = activeSession;
-        if (session != null && (onUpdateFilterPredicate == null || onUpdateFilterPredicate.test(oldObject, newObject))) {
-            add(newObject, session);
-        }
+    public void onUpdate(ApiType oldObject, ApiType newObject) {
+        enqueueIfAccepted(newObject, activeSession.get(),
+            () -> onUpdateFilterPredicate == null || onUpdateFilterPredicate.test(oldObject, newObject));
     }
 
     @Override
-    public synchronized void onDelete(ApiType object, boolean deletedFinalStateUnknown) {
-        Object session = activeSession;
-        if (session != null && (onDeleteFilterPredicate == null || onDeleteFilterPredicate.test(object, deletedFinalStateUnknown))) {
-            add(object, session);
+    public void onDelete(ApiType object, boolean deletedFinalStateUnknown) {
+        enqueueIfAccepted(object, activeSession.get(),
+            () -> onDeleteFilterPredicate == null || onDeleteFilterPredicate.test(object, deletedFinalStateUnknown));
+    }
+
+    private void enqueueIfAccepted(ApiType object, @Nullable Object session, BooleanSupplier filter) {
+        synchronized (filterLock) {
+            if (session != null && session == activeSession.get() && filter.getAsBoolean()) {
+                add(object, session);
+            }
         }
     }
 
@@ -124,8 +123,9 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
         if (metadata == null) {
             LOG.warn("Skipped processing of kubernetes object since there is no metadata: {}", object);
         } else {
-            synchronized (lifecycleLock) {
-                if (session == activeSession) {
+            // Leadership can change while the filter is running.
+            synchronized (this) {
+                if (session == activeSession.get()) {
                     workQueue.add(new Request(metadata.getName(), metadata.getNamespace()));
                 }
             }
