@@ -77,47 +77,48 @@ class LeaderElectorSpec extends K3sContainerSpec {
         ], Environment.KUBERNETES)
         def lock = context.getBean(Lock)
         def configuration = Stub(LeaderElectionConfiguration) {
-            getLeaseDuration() >> Duration.ofSeconds(3)
-            getRenewDeadline() >> Duration.ofMillis(300)
-            getRetryPeriod() >> Duration.ofMillis(50)
+            getLeaseDuration() >> Duration.ofMinutes(1)
+            getRenewDeadline() >> Duration.ofSeconds(2)
+            getRetryPeriod() >> Duration.ofMillis(600)
         }
         def events = new CopyOnWriteArrayList<String>()
         def deferredAcquisitions = new CopyOnWriteArrayList<Object>()
-        def lost = new CountDownLatch(1)
+        def lost = new CompletableFuture<LeaseLostEvent>()
+        // Hand off the lease on the election thread before either publication path returns.
+        def transferLease = {
+            def now = new Date()
+            assert lock.update(new LeaderElectionRecord('other-instance', 60, now, now, 1))
+        }
         def acquiredPublisher = Stub(ApplicationEventPublisher) {
             publishEvent(_) >> { event ->
                 events.add('acquired')
+                transferLease()
             }
             publishEventAsync(_) >> { event ->
                 deferredAcquisitions.add(event)
+                transferLease()
                 CompletableFuture.completedFuture(null)
             }
         }
         def lostPublisher = Stub(ApplicationEventPublisher) {
-            publishEvent(_) >> {
+            publishEvent(_) >> { LeaseLostEvent event ->
                 events.add('lost')
-                lost.countDown()
+                lost.complete(event)
                 // End the next acquisition attempt after observing one full session.
                 Thread.currentThread().interrupt()
             }
         }
-        // Transfer the lock to an unexpired contender before the renewal worker runs.
-        def transitions = Stub(ApplicationEventPublisher) {
-            publishEvent(_) >> { event ->
-                def now = new Date()
-                assert lock.update(new LeaderElectionRecord('other-instance', 3, now, now, 1))
-            }
-        }
         def elector = new LeaderElector(configuration, lock, acquiredPublisher, lostPublisher,
-            transitions, new ThreadFactoryUtil(Executors.defaultThreadFactory()))
+            Stub(ApplicationEventPublisher), new ThreadFactoryUtil(Executors.defaultThreadFactory()))
         def thread = new Thread(elector::run)
 
         when:
         thread.start()
-        assert lost.await(5, TimeUnit.SECONDS)
+        def loss = lost.get(10, TimeUnit.SECONDS)
         thread.join(5000)
 
         then:
+        loss.leaderElectionRecord().holderIdentity() == 'other-instance'
         events == ['acquired', 'lost']
         deferredAcquisitions.empty
         !thread.alive
