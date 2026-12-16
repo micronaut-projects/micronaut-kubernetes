@@ -1,5 +1,6 @@
 package io.micronaut.kubernetes.client.openapi.operator.controller
 
+import io.micronaut.kubernetes.client.openapi.informer.cache.Cache
 import io.micronaut.kubernetes.client.openapi.model.V1ObjectMeta
 import io.micronaut.kubernetes.client.openapi.model.V1Pod
 import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.Request
@@ -18,8 +19,11 @@ class ControllerResourceEventHandlerSpec extends Specification {
     def 'a failing add filter skips only that cached resource'() {
         given:
         def queue = new DefaultWorkQueue<Request>()
+        def cache = new Cache<V1Pod>()
+        cache.replace([pod('first'), pod('second')])
+        def (broken, accepted) = cache.list()
         def handler = new ControllerResourceEventHandler(queue, { pod ->
-            if (pod.metadata.name == 'broken') {
+            if (pod.is(broken)) {
                 throw new IllegalArgumentException('Cannot handle this resource')
             }
             true
@@ -29,11 +33,11 @@ class ControllerResourceEventHandlerSpec extends Specification {
         handler.enable(session)
 
         when:
-        handler.replay(session, [pod('broken'), pod('accepted')])
+        handler.replay(session, cache)
 
         then:
         queue.length() == 1
-        queue.get() == new Request('accepted', 'ns')
+        queue.get() == new Request(accepted.metadata.name, 'ns')
     }
 
     def 'a delete with unknown final state is accepted by default and can be filtered out'() {
@@ -62,7 +66,9 @@ class ControllerResourceEventHandlerSpec extends Specification {
         def replayThread = new AtomicReference<Thread>()
         def callbackThread = new AtomicReference<Thread>()
         def queue = new DefaultWorkQueue<Request>()
-        def cached = pod('cached')
+        def cache = new Cache<V1Pod>()
+        cache.replace([pod('first'), pod('second')])
+        def cached = cache.list().first()
         def live = pod('live')
         def filtered = []
         def handler = new ControllerResourceEventHandler(queue, { resource ->
@@ -86,7 +92,7 @@ class ControllerResourceEventHandlerSpec extends Specification {
         handler.enable(first)
 
         when:
-        def replay = executor.submit { handler.replay(first, [cached, pod('next')]) }
+        def replay = executor.submit { handler.replay(first, cache) }
         assert filterEntered.await(5, TimeUnit.SECONDS)
         def callback = executor.submit {
             callbackThread.set(Thread.currentThread())
@@ -107,13 +113,13 @@ class ControllerResourceEventHandlerSpec extends Specification {
 
         then:
         queue.length() == 0
-        filtered == ['cached']
+        filtered == [cached.metadata.name]
 
         when:
         deliver(handler, live)
 
         then:
-        filtered == ['cached', 'live']
+        filtered == [cached.metadata.name, 'live']
         queue.length() == 1
         queue.get() == new Request('live', 'ns')
 

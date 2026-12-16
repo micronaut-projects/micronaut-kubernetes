@@ -217,7 +217,7 @@ final class DefaultControllerFactory implements ControllerFactory {
         return handler;
     }
 
-    private <ApiType extends KubernetesObject> void startController(ControllerHolder<ApiType> controllerHolder, Object session) {
+    private <ApiType extends KubernetesObject> void startController(ControllerHolder<ApiType> controllerHolder, Object session) throws InterruptedException {
         if (leadershipSession.get() != session) {
             return;
         }
@@ -260,6 +260,10 @@ final class DefaultControllerFactory implements ControllerFactory {
             return;
         }
 
+        for (var handler : resourceEventHandlers.values()) {
+            handler.awaitPendingWrites();
+        }
+
         // Activation and shutdown must be serialized so leadership cannot be lost between
         // the session check and enabling the controller's event handlers.
         synchronized (this) {
@@ -278,7 +282,7 @@ final class DefaultControllerFactory implements ControllerFactory {
             }
             SharedIndexInformer<ApiType> informer = getInformer(entry.getKey());
             if (informer != null) {
-                entry.getValue().replay(session, informer.getIndexer().list());
+                entry.getValue().replay(session, informer.getIndexer());
             }
         }
     }

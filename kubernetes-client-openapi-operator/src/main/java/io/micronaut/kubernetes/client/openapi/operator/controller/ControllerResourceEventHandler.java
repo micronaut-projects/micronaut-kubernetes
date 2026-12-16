@@ -16,6 +16,7 @@
 package io.micronaut.kubernetes.client.openapi.operator.controller;
 
 import io.micronaut.kubernetes.client.openapi.common.KubernetesObject;
+import io.micronaut.kubernetes.client.openapi.informer.cache.Store;
 import io.micronaut.kubernetes.client.openapi.informer.handler.ResourceEventHandler;
 import io.micronaut.kubernetes.client.openapi.model.V1ObjectMeta;
 import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.Request;
@@ -24,8 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -49,7 +49,8 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
     private final BiPredicate<ApiType, Boolean> onDeleteFilterPredicate;
     // Replay and live callbacks share filters. Leadership changes must not wait for user code.
     private final Object filterLock = new Object();
-    private final AtomicReference<@Nullable Object> activeSession = new AtomicReference<>();
+    private int pendingWrites;
+    private volatile @Nullable Object activeSession;
 
     ControllerResourceEventHandler(WorkQueue<Request> workQueue,
                                    @Nullable Predicate<ApiType> onAddFilterPredicate,
@@ -61,12 +62,22 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
         this.onDeleteFilterPredicate = onDeleteFilterPredicate;
     }
 
-    synchronized void enable(Object session) {
-        activeSession.set(session);
+    void enable(Object session) {
+        activeSession = session;
     }
 
-    synchronized void disable() {
-        activeSession.set(null);
+    void disable() {
+        activeSession = null;
+    }
+
+    /**
+     * Wait for a write admitted by the previous leader before reopening the shared queue.
+     * Shutdown can close the queue and interrupt its workers while that write is blocked.
+     */
+    synchronized void awaitPendingWrites() throws InterruptedException {
+        while (pendingWrites > 0) {
+            wait();
+        }
     }
 
     /**
@@ -74,45 +85,59 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
      * As with live events, a failing user filter only skips the resource it was evaluating.
      *
      * @param session the leadership session that started this controller
-     * @param resources the informer's cached resources
+     * @param cache the informer's resource cache
      */
-    void replay(Object session, List<ApiType> resources) {
-        for (ApiType resource : resources) {
-            if (session != activeSession.get()) {
+    void replay(Object session, Store<ApiType> cache) {
+        for (ApiType resource : cache.list()) {
+            if (session != activeSession) {
                 return;
             }
             try {
-                onAdd(resource, session);
+                String key = cache.getKeyFunction().apply(resource);
+                // A live update or delete may have superseded the snapshot while the add filter ran.
+                enqueueIfAccepted(resource, session, () -> acceptsAdd(resource) && isCurrent(resource, cache.getByKey(key)));
             } catch (RuntimeException e) {
                 LOG.error("Failed to handle a cached resource on controller startup", e);
             }
         }
     }
 
-    @Override
-    public void onAdd(ApiType object) {
-        onAdd(object, activeSession.get());
+    private boolean isCurrent(ApiType snapshot, @Nullable ApiType current) {
+        if (snapshot == current) {
+            return true;
+        }
+        // A relist can replace the cached instance with the same Kubernetes resource version.
+        V1ObjectMeta metadata = snapshot.getMetadata();
+        V1ObjectMeta latest = current == null ? null : current.getMetadata();
+        return metadata != null && latest != null && metadata.getResourceVersion() != null
+            && metadata.getResourceVersion().equals(latest.getResourceVersion())
+            && Objects.equals(metadata.getUid(), latest.getUid());
     }
 
-    private void onAdd(ApiType object, @Nullable Object session) {
-        enqueueIfAccepted(object, session, () -> onAddFilterPredicate == null || onAddFilterPredicate.test(object));
+    @Override
+    public void onAdd(ApiType object) {
+        enqueueIfAccepted(object, activeSession, () -> acceptsAdd(object));
+    }
+
+    private boolean acceptsAdd(ApiType object) {
+        return onAddFilterPredicate == null || onAddFilterPredicate.test(object);
     }
 
     @Override
     public void onUpdate(ApiType oldObject, ApiType newObject) {
-        enqueueIfAccepted(newObject, activeSession.get(),
+        enqueueIfAccepted(newObject, activeSession,
             () -> onUpdateFilterPredicate == null || onUpdateFilterPredicate.test(oldObject, newObject));
     }
 
     @Override
     public void onDelete(ApiType object, boolean deletedFinalStateUnknown) {
-        enqueueIfAccepted(object, activeSession.get(),
+        enqueueIfAccepted(object, activeSession,
             () -> onDeleteFilterPredicate == null || onDeleteFilterPredicate.test(object, deletedFinalStateUnknown));
     }
 
     private void enqueueIfAccepted(ApiType object, @Nullable Object session, BooleanSupplier filter) {
         synchronized (filterLock) {
-            if (session != null && session == activeSession.get() && filter.getAsBoolean()) {
+            if (session != null && session == activeSession && filter.getAsBoolean()) {
                 add(object, session);
             }
         }
@@ -122,13 +147,25 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
         V1ObjectMeta metadata = object.getMetadata();
         if (metadata == null) {
             LOG.warn("Skipped processing of kubernetes object since there is no metadata: {}", object);
-        } else {
-            // Leadership can change while the filter is running.
-            synchronized (this) {
-                if (session == activeSession.get()) {
-                    workQueue.add(new Request(metadata.getName(), metadata.getNamespace()));
-                }
+        } else if (beginWrite(session)) {
+            try {
+                workQueue.add(new Request(metadata.getName(), metadata.getNamespace()));
+            } finally {
+                endWrite();
             }
         }
+    }
+
+    private synchronized boolean beginWrite(Object session) {
+        if (session != activeSession) {
+            return false;
+        }
+        pendingWrites++;
+        return true;
+    }
+
+    private synchronized void endWrite() {
+        pendingWrites--;
+        notifyAll();
     }
 }
