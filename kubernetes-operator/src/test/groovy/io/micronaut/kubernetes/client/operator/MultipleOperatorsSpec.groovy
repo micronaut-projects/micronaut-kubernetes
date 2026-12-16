@@ -1,0 +1,74 @@
+package io.micronaut.kubernetes.client.operator
+
+import io.kubernetes.client.common.KubernetesObject
+import io.kubernetes.client.extended.controller.reconciler.Request
+import io.kubernetes.client.extended.controller.reconciler.Result
+import io.kubernetes.client.openapi.models.V1ConfigMap
+import io.kubernetes.client.openapi.models.V1ConfigMapList
+import io.kubernetes.client.openapi.models.V1Secret
+import io.kubernetes.client.openapi.models.V1SecretList
+import io.micronaut.context.annotation.Property
+import io.micronaut.context.annotation.Requires
+import io.micronaut.context.env.Environment
+import io.micronaut.kubernetes.client.informer.Informer
+import io.micronaut.kubernetes.test.KubernetesSpecification
+import io.micronaut.test.extensions.spock.annotation.MicronautTest
+import jakarta.inject.Inject
+import spock.util.concurrent.PollingConditions
+
+import java.util.concurrent.ConcurrentHashMap
+
+import static io.micronaut.kubernetes.test.KubernetesOperations.createConfigMap
+import static io.micronaut.kubernetes.test.KubernetesOperations.createSecret
+
+@MicronautTest(environments = [Environment.KUBERNETES])
+@Property(name = 'spec.name', value = 'MultipleOperatorsSpec')
+@Property(name = 'micronaut.application.name', value = 'multiple-operators')
+@Property(name = 'kubernetes.client.namespace', value = 'multiple-operators')
+@Property(name = 'kubernetes.client.operator.leader-election.lock.retry-period', value = '1s')
+@Property(name = 'spec.reuseNamespace', value = 'false')
+class MultipleOperatorsSpec extends KubernetesSpecification {
+
+    @Inject
+    ConfigMapOperator configMapOperator
+
+    @Inject
+    SecretOperator secretOperator
+
+    @Override
+    def setupFixture(String namespace) {
+        createNamespaceSafe(namespace)
+    }
+
+    def 'two named operators in one application reconcile their own resources'() {
+        when:
+        createConfigMap('sample-config', namespace)
+        createSecret('sample-secret', namespace, [:])
+
+        then:
+        new PollingConditions(timeout: 20).eventually {
+            assert configMapOperator.reconciled.contains('sample-config')
+            assert secretOperator.reconciled.contains('sample-secret')
+        }
+    }
+
+    @Requires(property = 'spec.name', value = 'MultipleOperatorsSpec')
+    @Operator(name = 'configmaps', informer = @Informer(apiType = V1ConfigMap, apiListType = V1ConfigMapList))
+    static class ConfigMapOperator extends RecordingReconciler<V1ConfigMap> {
+    }
+
+    @Requires(property = 'spec.name', value = 'MultipleOperatorsSpec')
+    @Operator(name = 'secrets', informer = @Informer(apiType = V1Secret, apiListType = V1SecretList))
+    static class SecretOperator extends RecordingReconciler<V1Secret> {
+    }
+
+    static abstract class RecordingReconciler<T extends KubernetesObject> implements ResourceReconciler<T> {
+        final Set<String> reconciled = ConcurrentHashMap.newKeySet()
+
+        @Override
+        Result reconcile(Request request, OperatorResourceLister<T> lister) {
+            lister.get(request).ifPresent { resource -> reconciled.add(resource.metadata.name) }
+            new Result(false)
+        }
+    }
+}
