@@ -24,7 +24,9 @@ import io.kubernetes.client.extended.workqueue.RateLimitingQueue;
 import io.kubernetes.client.informer.ResourceEventHandler;
 import io.kubernetes.client.informer.SharedIndexInformer;
 import io.micronaut.context.BeanContext;
+import io.micronaut.context.Qualifier;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.util.SupplierUtil;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.kubernetes.client.informer.SharedIndexInformerFactory;
 import io.micronaut.kubernetes.client.operator.ControllerConfiguration;
@@ -36,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -52,6 +55,8 @@ public class DefaultControllerBuilder implements ControllerBuilder {
     public static final Logger LOG = LoggerFactory.getLogger(DefaultControllerBuilder.class);
 
     private final BeanContext beanContext;
+    @SuppressWarnings("rawtypes")
+    private final Supplier<Qualifier<RateLimitingQueue>> queueQualifier;
     private final ControllerWatchBuilder controllerWatchBuilder;
     private final SharedIndexInformerFactory sharedIndexInformerFactory;
     private final OperatorConfigurationProperties operatorConfiguration;
@@ -62,6 +67,9 @@ public class DefaultControllerBuilder implements ControllerBuilder {
             SharedIndexInformerFactory sharedIndexInformerFactory,
             OperatorConfigurationProperties operatorConfiguration) {
         this.beanContext = beanContext;
+        // Resolve once, before the first controller registers its queue as a named singleton.
+        this.queueQualifier = SupplierUtil.memoized(() -> Objects.requireNonNullElse(
+                beanContext.getBeanDefinition(RateLimitingQueue.class).getDeclaredQualifier(), Qualifiers.none()));
         this.controllerWatchBuilder = controllerWatchBuilder;
         this.sharedIndexInformerFactory = sharedIndexInformerFactory;
         this.operatorConfiguration = operatorConfiguration;
@@ -73,7 +81,7 @@ public class DefaultControllerBuilder implements ControllerBuilder {
         final Set<String> namespaces = controllerConfiguration.getNamespaces();
         final String name = controllerConfiguration.getName();
 
-        final RateLimitingQueue<Request> workQueue = beanContext.createBean(RateLimitingQueue.class);
+        final RateLimitingQueue<Request> workQueue = beanContext.createBean(RateLimitingQueue.class, queueQualifier.get());
         beanContext.registerSingleton(RateLimitingQueue.class, workQueue, Qualifiers.byName(name));
 
         final ControllerWatch<? extends KubernetesObject> controllerWatch = controllerWatchBuilder.buildControllerWatch(controllerConfiguration, workQueue);
