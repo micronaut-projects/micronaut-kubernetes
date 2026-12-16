@@ -1,3 +1,8 @@
+=== Micronaut Kubernetes 9.2.0
+
+Use Micronaut Kubernetes 9.2.x with Micronaut Core 5.3.x and Micronaut Kubernetes 9.1.x with Micronaut Core 5.2.x.
+For changes affecting applications behind a Kubernetes ingress, see the https://github.com/micronaut-projects/micronaut-core/releases/tag/v5.3.0[Micronaut Core 5.3 migration notes].
+
 === Micronaut Kubernetes 8.0.0
 - The Kubernetes Configuration Client support has been deprecated and replaced by Configuration Import
 - RxJava2 support has been removed

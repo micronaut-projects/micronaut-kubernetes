@@ -1,0 +1,122 @@
+[
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.client.openapi.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.imports.$KubernetesConfigMapWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.doInstantiate(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext,java.lang.Object[])",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Method io.micronaut.kubernetes.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition.resolveInstantiationValues(io.micronaut.context.BeanResolutionContext,io.micronaut.context.BeanContext)",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  },
+  {
+    "type": "io.micronaut.kubernetes.configuration.imports.$KubernetesSecretWatcher$ApplicationEventListener$onApplicationEvent1$Intercepted$Definition",
+    "member": "Implemented interface io.micronaut.aop.beandefinition.InterceptedBeanDefinition",
+    "reason": "Micronaut Core 5.3 generates instantiate(BeanResolutionContext, BeanContext) directly on this watcher event listener bean definition."
+  }
+]
