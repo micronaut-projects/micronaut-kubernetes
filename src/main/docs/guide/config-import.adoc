@@ -427,8 +427,13 @@ If the Secret contains a structured configuration file, use a `file:` import for
 
 Watching is disabled until you set `kubernetes.volumes.watch.paths`. Use the root directories of the volume mounts.
 The watcher checks the `..data` symbolic link in each directory every five seconds by default.
-When kubelet switches the link to a new version, Micronaut reloads the environment, including other configured imports.
-It publishes a `RefreshEvent` only if properties changed. A mutable `@ConfigurationProperties` bean can receive updated values.
+On the first check, Micronaut reloads the environment to pick up any changes made during startup.
+Subsequent checks reload the environment, including other configured imports, when kubelet switches the link to a new version.
+
+Micronaut publishes a `RefreshEvent` only if properties changed. If a listener throws during publication, the watcher retries
+on the next check. Listeners that already handled the event may receive the same changes again.
+
+A mutable `@ConfigurationProperties` bean can receive updated values.
 Use `@Refreshable` on a service that needs to be recreated when an injected value changes.
 
 NOTE: Kubernetes can take time to project updates into the pod. A shorter polling interval only affects the time after projection.

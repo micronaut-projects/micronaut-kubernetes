@@ -16,13 +16,13 @@
 package io.micronaut.kubernetes.volumes;
 
 import io.micronaut.context.annotation.Context;
-import io.micronaut.context.annotation.Property;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.Environment;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.runtime.context.scope.refresh.RefreshEvent;
 import io.micronaut.scheduling.annotation.Scheduled;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,40 +42,63 @@ import java.util.Map;
  */
 @Internal
 @Context
-@Requires(property = MountedVolumeWatcher.PATHS)
+@Requires(property = MountedVolumeWatchConfiguration.PREFIX + ".paths")
 final class MountedVolumeWatcher {
-    static final String PATHS = "kubernetes.volumes.watch.paths";
     private static final Logger LOG = LoggerFactory.getLogger(MountedVolumeWatcher.class);
 
     private final Environment environment;
     private final ApplicationEventPublisher<RefreshEvent> eventPublisher;
     private final List<Path> mounts;
+    // Leave the initial versions unknown. Kubelet may rotate a mount between import and bean creation.
     private final Map<Path, Path> generations = new HashMap<>();
+    private @Nullable RefreshEvent pendingEvent;
 
     MountedVolumeWatcher(Environment environment,
                          ApplicationEventPublisher<RefreshEvent> eventPublisher,
-                         @Property(name = PATHS) List<String> paths) {
+                         MountedVolumeWatchConfiguration configuration) {
         this.environment = environment;
         this.eventPublisher = eventPublisher;
-        this.mounts = paths.stream().filter(path -> !path.isBlank()).map(Path::of).distinct().toList();
-        generations.putAll(changedMounts());
+        this.mounts = configuration.getPaths().stream()
+            .filter(path -> !path.isBlank())
+            .map(Path::of)
+            .distinct()
+            .toList();
     }
 
-    @Scheduled(fixedDelay = "${kubernetes.volumes.watch.interval:5s}")
+    @Scheduled(fixedDelay = "${" + MountedVolumeWatchConfiguration.PREFIX + ".interval:" + MountedVolumeWatchConfiguration.DEFAULT_INTERVAL + "}")
     void checkForChanges() {
         Map<Path, Path> changes = changedMounts();
-        if (changes.isEmpty()) {
-            return;
+        if (!changes.isEmpty()) {
+            refresh(changes);
         }
-        try {
-            Map<String, Object> diff = environment.refreshAndDiff();
-            generations.putAll(changes);
-            if (!diff.isEmpty()) {
-                eventPublisher.publishEvent(new RefreshEvent(diff));
+        if (pendingEvent != null) {
+            try {
+                eventPublisher.publishEvent(pendingEvent);
+                pendingEvent = null;
+            } catch (RuntimeException e) {
+                // A second refresh may return an empty diff. Retry the notification on the next poll.
+                LOG.warn("Failed to publish mounted Kubernetes configuration changes ({})", e.getClass().getSimpleName());
             }
+        }
+    }
+
+    private void refresh(Map<Path, Path> changes) {
+        Map<String, Object> diff;
+        try {
+            diff = environment.refreshAndDiff();
         } catch (RuntimeException e) {
             // Conversion exceptions can contain the contents of a Secret.
             LOG.warn("Failed to refresh mounted Kubernetes configuration ({})", e.getClass().getSimpleName());
+            return;
+        }
+        generations.putAll(changes);
+        if (!diff.isEmpty()) {
+            if (pendingEvent != null) {
+                // Keep the earliest previous value for each key if a volume rotated again before delivery.
+                diff = new HashMap<>(diff);
+                diff.putAll(pendingEvent.getSource());
+            }
+            pendingEvent = new RefreshEvent(diff);
         }
     }
 
