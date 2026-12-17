@@ -63,9 +63,18 @@ class ControllerResourceEventHandlerSpec extends Specification {
         handler.enable(session)
 
         when:
-        handler.replay(session, cache)
+        def retries = handler.replay(session, cache)
 
         then:
+        filtered == ['10']
+        queue.length() == 0
+        retries.size() == 1
+
+        when:
+        def complete = retries.first().getAsBoolean()
+
+        then:
+        complete
         filtered == ['10', '11']
         queue.length() == expectedRequests
 

@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +45,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -245,13 +247,25 @@ final class DefaultControllerFactory implements ControllerFactory {
 
         // The informer may have delivered the initial list before this controller became leader.
         // Replay only to this controller, outside the lifecycle lock since filters are user code.
+        replayCachedResources(resourceEventHandlers, session);
+    }
+
+    private <ApiType extends KubernetesObject> void replayCachedResources(
+        Map<InformerKey<ApiType>, ControllerResourceEventHandler<ApiType>> resourceEventHandlers, Object session) {
+        var retries = new ArrayDeque<BooleanSupplier>();
         for (var entry : resourceEventHandlers.entrySet()) {
             if (leadershipSession.get() != session) {
                 return;
             }
             SharedIndexInformer<ApiType> informer = getInformer(entry.getKey());
             if (informer != null) {
-                entry.getValue().replay(session, informer.getIndexer());
+                retries.addAll(entry.getValue().replay(session, informer.getIndexer()));
+            }
+        }
+        while (!retries.isEmpty() && leadershipSession.get() == session) {
+            BooleanSupplier retry = retries.removeFirst();
+            if (!retry.getAsBoolean()) {
+                retries.addLast(retry);
             }
         }
     }

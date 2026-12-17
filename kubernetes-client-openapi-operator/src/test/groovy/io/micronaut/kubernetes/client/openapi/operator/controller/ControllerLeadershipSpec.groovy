@@ -180,6 +180,73 @@ class ControllerLeadershipSpec extends Specification {
         'delete'          | []
     }
 
+    def 'a changing key in the first informer does not delay reconciliation in the second namespace'() {
+        given:
+        def namespaces = ['east', 'west'] as Set
+        def caches = namespaces.collectEntries { namespace ->
+            def store = new Cache<V1Pod>()
+            store.add(new V1Pod(metadata: new V1ObjectMeta(name: 'target', namespace: namespace, resourceVersion: '1')))
+            [(namespace): store]
+        }
+        def informers = caches.collectEntries { namespace, store ->
+            [(namespace): Stub(SharedIndexInformer) {
+                hasSynced() >> true
+                getIndexer() >> store
+            }]
+        }
+        def informerFactory = Stub(SharedIndexInformerFactory) {
+            getExistingSharedIndexInformer(V1Pod, _) >> { args -> informers[args[1]] }
+        }
+        def config = Stub(OperatorConfiguration) {
+            getWorkerCount() >> 1
+            getReadyTimeout() >> Duration.ofSeconds(5)
+        }
+        factory = new DefaultControllerFactory(informerFactory, new ThreadFactoryUtil(Executors.defaultThreadFactory()), config, registry)
+        def firstNamespace = new AtomicReference<String>()
+        def firstFilterCalls = new AtomicInteger()
+        def retryReached = new CountDownLatch(1)
+        def stopChanges = new CountDownLatch(1)
+        def stableReconciled = new CountDownLatch(1)
+        def changingReconciled = new CountDownLatch(1)
+        ResourceReconciler<V1Pod> reconciler = { request, lister ->
+            (request.namespace() == firstNamespace.get() ? changingReconciled : stableReconciled).countDown()
+            new Result(false)
+        }
+        controller = factory.createController('test', V1Pod, namespaces, reconciler, new DefaultRateLimitingQueue<Request>(waitingWorker), { resource ->
+            String namespace = resource.metadata.namespace
+            firstNamespace.compareAndSet(null, namespace)
+            if (namespace == firstNamespace.get()) {
+                int attempt = firstFilterCalls.incrementAndGet()
+                if (attempt == 3) {
+                    retryReached.countDown()
+                    assert stopChanges.await(10, SECONDS)
+                }
+                if (stopChanges.count) {
+                    caches[namespace].update(new V1Pod(metadata: new V1ObjectMeta(name: 'target', namespace: namespace, resourceVersion: (attempt + 1).toString())))
+                }
+            }
+            true
+        }, null, null)
+
+        when:
+        factory.startControllers()
+
+        then:
+        retryReached.await(5, SECONDS)
+        stableReconciled.await(3, SECONDS)
+        changingReconciled.count == 1
+
+        when:
+        stopChanges.countDown()
+        awaitStartup()
+
+        then:
+        changingReconciled.await(5, SECONDS)
+
+        cleanup:
+        stopChanges.countDown()
+    }
+
     def 'leadership loss reaches queue shutdown with a blocked producer'() {
         given:
         createFactory(cache)

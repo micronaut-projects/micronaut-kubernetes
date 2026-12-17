@@ -25,7 +25,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
@@ -88,35 +89,39 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
      *
      * @param session the leadership session that started this controller
      * @param cache the informer's resource cache
+     * @return retries for keys that changed during filtering, to run after all informers have had a first pass
      */
-    void replay(Object session, Store<ApiType> cache) {
-        var pendingKeys = new ArrayDeque<>(cache.listKeys());
-        while (!pendingKeys.isEmpty() && session == activeSession.get()) {
-            String key = pendingKeys.removeFirst();
-            try {
-                if (!replayIfCurrent(session, cache, key)) {
-                    // A change during filtering must not hold up replay of the other keys.
-                    pendingKeys.addLast(key);
-                }
-            } catch (RuntimeException e) {
-                LOG.error("Failed to handle cached resource {} on controller startup", key, e);
+    List<BooleanSupplier> replay(Object session, Store<ApiType> cache) {
+        List<BooleanSupplier> retries = new ArrayList<>();
+        for (String key : cache.listKeys()) {
+            if (session != activeSession.get()) {
+                break;
+            }
+            if (!replayIfCurrent(session, cache, key)) {
+                retries.add(() -> replayIfCurrent(session, cache, key));
             }
         }
+        return retries;
     }
 
     private boolean replayIfCurrent(Object session, Store<ApiType> cache, String key) {
-        synchronized (filterLock) {
-            ApiType current = cache.getByKey(key);
-            if (current == null || session != activeSession.get()) {
+        try {
+            synchronized (filterLock) {
+                ApiType current = cache.getByKey(key);
+                if (current == null || session != activeSession.get()) {
+                    return true;
+                }
+                boolean accepted = acceptsAdd(current);
+                if (!isCurrent(current, cache.getByKey(key))) {
+                    return false;
+                }
+                if (accepted) {
+                    add(current, session);
+                }
                 return true;
             }
-            boolean accepted = acceptsAdd(current);
-            if (!isCurrent(current, cache.getByKey(key))) {
-                return false;
-            }
-            if (accepted) {
-                add(current, session);
-            }
+        } catch (RuntimeException e) {
+            LOG.error("Failed to handle cached resource {} on controller startup", key, e);
             return true;
         }
     }
