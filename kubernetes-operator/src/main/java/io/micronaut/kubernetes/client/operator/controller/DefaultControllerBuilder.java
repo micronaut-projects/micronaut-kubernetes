@@ -27,6 +27,8 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.context.Qualifier;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.util.SupplierUtil;
+import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.BeanType;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.kubernetes.client.informer.SharedIndexInformerFactory;
 import io.micronaut.kubernetes.client.operator.ControllerConfiguration;
@@ -38,10 +40,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Default implementation of the {@link ControllerBuilder}.
@@ -67,9 +69,9 @@ public class DefaultControllerBuilder implements ControllerBuilder {
             SharedIndexInformerFactory sharedIndexInformerFactory,
             OperatorConfigurationProperties operatorConfiguration) {
         this.beanContext = beanContext;
-        // Resolve once, before the first controller registers its queue as a named singleton.
-        this.queueQualifier = SupplierUtil.memoized(() -> Objects.requireNonNullElse(
-                beanContext.getBeanDefinition(RateLimitingQueue.class).getDeclaredQualifier(), Qualifiers.none()));
+        // A controller may register its queue under the same name as the source definition.
+        this.queueQualifier = SupplierUtil.memoized(() ->
+                new DefinitionQualifier<>(beanContext.getBeanDefinition(RateLimitingQueue.class)));
         this.controllerWatchBuilder = controllerWatchBuilder;
         this.sharedIndexInformerFactory = sharedIndexInformerFactory;
         this.operatorConfiguration = operatorConfiguration;
@@ -123,5 +125,12 @@ public class DefaultControllerBuilder implements ControllerBuilder {
                         workerCount, Controllers.namedControllerThreadFactory(name + "-controller")));
 
         return controller;
+    }
+
+    private record DefinitionQualifier<T>(BeanDefinition<T> definition) implements Qualifier<T> {
+        @Override
+        public <BT extends BeanType<T>> Stream<BT> reduce(Class<T> beanType, Stream<BT> candidates) {
+            return candidates.filter(definition::equals);
+        }
     }
 }
