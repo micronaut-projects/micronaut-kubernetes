@@ -25,7 +25,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -50,7 +52,7 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
     // Replay and live callbacks share filters. Leadership changes must not wait for user code.
     private final Object filterLock = new Object();
     private int pendingWrites;
-    private volatile @Nullable Object activeSession;
+    private final AtomicReference<@Nullable Object> activeSession = new AtomicReference<>();
 
     ControllerResourceEventHandler(WorkQueue<Request> workQueue,
                                    @Nullable Predicate<ApiType> onAddFilterPredicate,
@@ -63,11 +65,11 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
     }
 
     void enable(Object session) {
-        activeSession = session;
+        activeSession.set(session);
     }
 
     void disable() {
-        activeSession = null;
+        activeSession.set(null);
     }
 
     /**
@@ -88,17 +90,34 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
      * @param cache the informer's resource cache
      */
     void replay(Object session, Store<ApiType> cache) {
-        for (ApiType resource : cache.list()) {
-            if (session != activeSession) {
-                return;
-            }
+        var pendingKeys = new ArrayDeque<>(cache.listKeys());
+        while (!pendingKeys.isEmpty() && session == activeSession.get()) {
+            String key = pendingKeys.removeFirst();
             try {
-                String key = cache.getKeyFunction().apply(resource);
-                // A live update or delete may have superseded the snapshot while the add filter ran.
-                enqueueIfAccepted(resource, session, () -> acceptsAdd(resource) && isCurrent(resource, cache.getByKey(key)));
+                if (!replayIfCurrent(session, cache, key)) {
+                    // A change during filtering must not hold up replay of the other keys.
+                    pendingKeys.addLast(key);
+                }
             } catch (RuntimeException e) {
-                LOG.error("Failed to handle a cached resource on controller startup", e);
+                LOG.error("Failed to handle cached resource {} on controller startup", key, e);
             }
+        }
+    }
+
+    private boolean replayIfCurrent(Object session, Store<ApiType> cache, String key) {
+        synchronized (filterLock) {
+            ApiType current = cache.getByKey(key);
+            if (current == null || session != activeSession.get()) {
+                return true;
+            }
+            boolean accepted = acceptsAdd(current);
+            if (!isCurrent(current, cache.getByKey(key))) {
+                return false;
+            }
+            if (accepted) {
+                add(current, session);
+            }
+            return true;
         }
     }
 
@@ -116,7 +135,7 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
 
     @Override
     public void onAdd(ApiType object) {
-        enqueueIfAccepted(object, activeSession, () -> acceptsAdd(object));
+        enqueueIfAccepted(object, activeSession.get(), () -> acceptsAdd(object));
     }
 
     private boolean acceptsAdd(ApiType object) {
@@ -125,19 +144,19 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
 
     @Override
     public void onUpdate(ApiType oldObject, ApiType newObject) {
-        enqueueIfAccepted(newObject, activeSession,
+        enqueueIfAccepted(newObject, activeSession.get(),
             () -> onUpdateFilterPredicate == null || onUpdateFilterPredicate.test(oldObject, newObject));
     }
 
     @Override
     public void onDelete(ApiType object, boolean deletedFinalStateUnknown) {
-        enqueueIfAccepted(object, activeSession,
+        enqueueIfAccepted(object, activeSession.get(),
             () -> onDeleteFilterPredicate == null || onDeleteFilterPredicate.test(object, deletedFinalStateUnknown));
     }
 
     private void enqueueIfAccepted(ApiType object, @Nullable Object session, BooleanSupplier filter) {
         synchronized (filterLock) {
-            if (session != null && session == activeSession && filter.getAsBoolean()) {
+            if (session != null && session == activeSession.get() && filter.getAsBoolean()) {
                 add(object, session);
             }
         }
@@ -157,7 +176,7 @@ final class ControllerResourceEventHandler<ApiType extends KubernetesObject> imp
     }
 
     private synchronized boolean beginWrite(Object session) {
-        if (session != activeSession) {
+        if (session != activeSession.get()) {
             return false;
         }
         pendingWrites++;

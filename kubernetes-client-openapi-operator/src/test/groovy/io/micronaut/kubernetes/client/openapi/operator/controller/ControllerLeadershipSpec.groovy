@@ -8,6 +8,7 @@ import io.micronaut.kubernetes.client.openapi.informer.cache.Indexer
 import io.micronaut.kubernetes.client.openapi.informer.handler.ResourceEventHandler
 import io.micronaut.kubernetes.client.openapi.model.V1ObjectMeta
 import io.micronaut.kubernetes.client.openapi.model.V1Pod
+import io.micronaut.kubernetes.client.openapi.model.V1PodStatus
 import io.micronaut.kubernetes.client.openapi.operator.configuration.OperatorConfiguration
 import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.Request
 import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.ResourceReconciler
@@ -68,6 +69,8 @@ class ControllerLeadershipSpec extends Specification {
     def 'startup replay when the live event after the cache snapshot is #event'() {
         given:
         def initial = pod('target', true)
+        initial.metadata.generation = 1L
+        initial.status = new V1PodStatus(phase: 'Pending')
         initial.metadata.resourceVersion = '10'
         initial.metadata.uid = 'target-uid'
         cache.add(initial)
@@ -76,13 +79,12 @@ class ControllerLeadershipSpec extends Specification {
         def readBarrier = new CountDownLatch(1)
         def observations = new CopyOnWriteArrayList<String>()
         def pausedIndexer = Stub(Indexer) {
-            list() >> {
-                def snapshot = cache.list()
+            listKeys() >> {
+                def snapshot = cache.listKeys()
                 snapshotTaken.countDown()
                 assert returnSnapshot.await(10, SECONDS)
                 snapshot
             }
-            getKeyFunction() >> cache.keyFunction
             getByKey(_) >> { args -> cache.getByKey(args[0]) }
         }
         createFactory(pausedIndexer)
@@ -91,27 +93,32 @@ class ControllerLeadershipSpec extends Specification {
                 readBarrier.countDown()
             } else {
                 def current = lister.get(request)
-                observations.add(current.present ? current.get().metadata.labels.selected : 'absent')
+                observations.add(current.present ? current.get().status.phase : 'absent')
             }
             new Result(false)
         }
         def queue = new DefaultRateLimitingQueue<Request>(waitingWorker)
         controller = factory.createController('test', V1Pod, null, reconciler, queue,
             { obj -> obj.metadata.labels.selected == 'yes' },
-            { old, updated -> old.metadata.resourceVersion != updated.metadata.resourceVersion && updated.metadata.labels.selected == 'yes' },
+            { old, updated -> old.metadata.generation != updated.metadata.generation && updated.metadata.labels.selected == 'yes' },
             { obj, unknown -> false })
 
         when:
         factory.startControllers()
         assert snapshotTaken.await(10, SECONDS)
-        if (event == 'update') {
-            def updated = pod('target', false)
+        if (event in ['filtered update', 'status update']) {
+            def statusOnly = event == 'status update'
+            def updated = pod('target', statusOnly)
+            updated.metadata.generation = statusOnly ? initial.metadata.generation : 2L
+            updated.status = new V1PodStatus(phase: 'Running')
             updated.metadata.uid = initial.metadata.uid
             updated.metadata.resourceVersion = '11'
             cache.update(updated)
             handler.onUpdate(initial, updated)
         } else if (event == 'resync') {
             def relisted = pod('target', true)
+            relisted.metadata.generation = initial.metadata.generation
+            relisted.status = initial.status
             relisted.metadata.uid = initial.metadata.uid
             relisted.metadata.resourceVersion = initial.metadata.resourceVersion
             cache.update(relisted)
@@ -134,11 +141,12 @@ class ControllerLeadershipSpec extends Specification {
         returnSnapshot.countDown()
 
         where:
-        event    | expected
-        'none'   | ['yes']
-        'resync' | ['yes']
-        'update' | []
-        'delete' | []
+        event             | expected
+        'none'            | ['Pending']
+        'resync'          | ['Pending']
+        'status update'   | ['Running']
+        'filtered update' | []
+        'delete'          | []
     }
 
     def 'leadership loss reaches queue shutdown with a blocked producer'() {
@@ -191,7 +199,7 @@ class ControllerLeadershipSpec extends Specification {
         def startupThread = new AtomicReference<Thread>()
         def activated = new CountDownLatch(1)
         def emptyCache = Stub(Indexer) {
-            list() >> {
+            listKeys() >> {
                 activated.countDown()
                 []
             }

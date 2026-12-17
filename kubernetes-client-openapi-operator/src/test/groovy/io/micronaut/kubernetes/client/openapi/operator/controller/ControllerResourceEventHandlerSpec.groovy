@@ -40,6 +40,41 @@ class ControllerResourceEventHandlerSpec extends Specification {
         queue.get() == new Request(accepted.metadata.name, 'ns')
     }
 
+    def 'startup applies the add filter to a replacement cached while filtering'() {
+        given:
+        def cache = new Cache<V1Pod>()
+        def first = pod('target')
+        first.metadata.resourceVersion = '10'
+        def second = pod('target')
+        second.metadata.resourceVersion = '11'
+        cache.add(first)
+        def filtered = []
+        def queue = new DefaultWorkQueue<Request>()
+        def handler = new ControllerResourceEventHandler(queue, { resource ->
+            filtered << resource.metadata.resourceVersion
+            if (resource.is(first)) {
+                cache.update(second)
+                return !acceptReplacement
+            }
+            acceptReplacement
+        }, null, null)
+        def session = new Object()
+        queue.start()
+        handler.enable(session)
+
+        when:
+        handler.replay(session, cache)
+
+        then:
+        filtered == ['10', '11']
+        queue.length() == expectedRequests
+
+        where:
+        acceptReplacement | expectedRequests
+        true              | 1
+        false             | 0
+    }
+
     def 'a delete with unknown final state is accepted by default and can be filtered out'() {
         given:
         def queue = new DefaultWorkQueue<Request>()
