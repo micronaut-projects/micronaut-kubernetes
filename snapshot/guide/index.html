@@ -3114,7 +3114,20 @@ paths = ["/etc/foo"]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Each file in the directory will become the property key, and the file contents, the property value.</p>
+<p>Use <code>kubernetes.client.secrets.paths</code> for one value per file. For example, <code>/etc/foo/username</code> supplies the <code>username</code> property.
+A file named <code>application.properties</code> supplies a single property with that filename as the key and the entire file contents as the value.
+Mounted ConfigMap files with a supported extension are parsed into individual properties.</p>
+</div>
+<div class="paragraph">
+<p>To load the individual entries from a mounted Secret file, add a file import to your application&#8217;s <code>application.properties</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">micronaut.config.import[0]=file:///etc/foo/application.properties</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>See <a href="#_reading_secret_resources_from_mounted_volumes">Reading Secret resources from mounted volumes</a> for an example Secret and volume mount.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -7778,7 +7791,20 @@ paths = ["/etc/foo"]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Each file in the directory will become the property key, and the file contents, the property value.</p>
+<p>Use <code>kubernetes.client.secrets.paths</code> for one value per file. For example, <code>/etc/foo/username</code> supplies the <code>username</code> property.
+A file named <code>application.properties</code> supplies a single property with that filename as the key and the entire file contents as the value.
+Mounted ConfigMap files with a supported extension are parsed into individual properties.</p>
+</div>
+<div class="paragraph">
+<p>To load the individual entries from a mounted Secret file, add a file import to your application&#8217;s <code>application.properties</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">micronaut.config.import[0]=file:///etc/foo/application.properties</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>See <a href="#_reading_secret_resources_from_mounted_volumes">Reading Secret resources from mounted volumes</a> for an example Secret and volume mount.</p>
 </div>
 <div class="admonitionblock note">
 <table>
