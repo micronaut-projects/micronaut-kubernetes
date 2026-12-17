@@ -1,7 +1,10 @@
 The Configuration import feature reads Kubernetes ``ConfigMap`` and ``Secret`` resources and makes them available as
 ``PropertySource`` instances in your application.
 
-To get started, declare one of the following dependencies:
+If your pod already mounts the resources as volumes, see xref:_reloading_mounted_configmaps_and_secrets[Reloading mounted ConfigMaps and Secrets].
+That approach requires no Kubernetes API client or API read permissions for the application.
+
+To read resources through the Kubernetes API, declare one of the following dependencies:
 
 * If you want to use the official Kubernetes client:
 
@@ -187,7 +190,8 @@ If the same property key is defined in multiple imports, normal Micronaut proper
 
 ### Watching for changes in ConfigMaps
 
-Watching for ConfigMap changes is enabled by default for Kubernetes configuration imports.
+Watching for ConfigMap changes is enabled by default for `kubernetes:` imports.
+For `file:` imports, see xref:_reloading_mounted_configmaps_and_secrets[Reloading mounted ConfigMaps and Secrets].
 
 The following import explicitly enables it:
 
@@ -370,7 +374,8 @@ Mounted secret files and Kubernetes API imports can be combined by listing both 
 
 ### Watching for changes in Secrets
 
-Watching for Secret changes is enabled by default for Kubernetes configuration imports.
+Watching for Secret changes is enabled by default for `kubernetes:` imports.
+For `file:` imports, see xref:_reloading_mounted_configmaps_and_secrets[Reloading mounted ConfigMaps and Secrets].
 
 If watch is enabled, this configuration module will watch for matching ``Secret`` resources added, modified, or deleted,
 and the changes will be propagated to the `Environment` and refresh it.
@@ -396,3 +401,35 @@ micronaut:
     import:
       - optional:kubernetes://secret?name=my-secret&watch=false
 ----
+
+## Reloading mounted ConfigMaps and Secrets
+
+To reload configuration when Kubernetes updates a mounted volume, add the following dependency.
+You can use it on its own or alongside either Kubernetes client.
+
+dependency:io.micronaut.kubernetes:micronaut-kubernetes-volume-watcher[]
+
+Mount a ConfigMap containing `app.properties` at `/etc/configuration` and a Secret containing one value per file at `/etc/credentials`.
+In the application's `application.properties`, specify both the imports to load and the mount directories to watch.
+
+[source,properties]
+----
+micronaut.config.import[0]=file:///etc/configuration/app.properties
+micronaut.config.import[1]=configtree:///etc/credentials
+kubernetes.volumes.watch.paths[0]=/etc/configuration
+kubernetes.volumes.watch.paths[1]=/etc/credentials
+kubernetes.volumes.watch.interval=5s
+----
+
+The `file:` import parses the entries in `app.properties`. The `configtree:` import uses each filename as a property key.
+For example, the file `/etc/credentials/app.token` supplies the value of `app.token`.
+If the Secret contains a structured configuration file, use a `file:` import for that file instead.
+
+Watching is disabled until you set `kubernetes.volumes.watch.paths`. Use the root directories of the volume mounts.
+The watcher checks the `..data` symbolic link in each directory every five seconds by default.
+When kubelet switches the link to a new version, Micronaut reloads the environment, including other configured imports.
+It publishes a `RefreshEvent` only if properties changed. A mutable `@ConfigurationProperties` bean can receive updated values.
+Use `@Refreshable` on a service that needs to be recreated when an injected value changes.
+
+NOTE: Kubernetes can take time to project updates into the pod. A shorter polling interval only affects the time after projection.
+Mount the whole volume. Kubernetes does not propagate updates to `subPath` mounts or environment variables.
