@@ -24,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 import static java.util.concurrent.TimeUnit.SECONDS
@@ -36,7 +37,7 @@ class ControllerLeadershipSpec extends Specification {
     DefaultControllerFactory factory
     DefaultController controller
 
-    private void createFactory(Indexer<V1Pod> indexer, Closure<Boolean> synced = { true }) {
+    private void createFactory(Indexer<V1Pod> indexer, Closure<Boolean> synced = { true }, Duration readyTimeout = Duration.ofSeconds(5)) {
         def informer = Stub(SharedIndexInformer) {
             hasSynced() >> { synced() }
             getIndexer() >> indexer
@@ -47,7 +48,8 @@ class ControllerLeadershipSpec extends Specification {
         }
         def config = Stub(OperatorConfiguration) {
             getWorkerCount() >> 1
-            getReadyTimeout() >> Duration.ofSeconds(5)
+            getReadyTimeout() >> readyTimeout
+            getReadyCheckInternal() >> Duration.ofMillis(1)
         }
         factory = new DefaultControllerFactory(informers, new ThreadFactoryUtil(Executors.defaultThreadFactory()), config, registry)
     }
@@ -64,6 +66,35 @@ class ControllerLeadershipSpec extends Specification {
         }
         waitingWorker.shutdownNow()
         registry.close()
+    }
+
+    def 'controller startup when informer readiness #outcome'() {
+        given:
+        def checks = new AtomicInteger()
+        createFactory(cache, {
+            if (interrupt) {
+                Thread.currentThread().interrupt()
+            }
+            checks.incrementAndGet() == 2
+        }, timeout)
+        def queue = Mock(RateLimitingQueue) {
+            isShutdown() >> true
+        }
+        controller = factory.createController('test', V1Pod, null, Stub(ResourceReconciler), queue)
+
+        when:
+        factory.startControllers()
+        awaitStartup()
+
+        then:
+        checks.get() == expectedChecks
+        expectedStarts * queue.start()
+
+        where:
+        outcome                    | timeout               | interrupt | expectedChecks | expectedStarts
+        'succeeds on retry'        | Duration.ofSeconds(5) | false     | 2              | 1
+        'times out'                | Duration.ZERO         | false     | 1              | 0
+        'is interrupted on retry'  | Duration.ofSeconds(5) | true      | 1              | 0
     }
 
     def 'startup replay when the live event after the cache snapshot is #event'() {
