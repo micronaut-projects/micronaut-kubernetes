@@ -364,7 +364,18 @@ kubernetes:
         - /etc/foo
 ----
 
-Each file in the directory will become the property key, and the file contents, the property value.
+Use `kubernetes.client.secrets.paths` for one value per file. For example, `/etc/foo/username` supplies the `username` property.
+A file named `application.properties` supplies a single property with that filename as the key and the entire file contents as the value.
+Mounted ConfigMap files with a supported extension are parsed into individual properties.
+
+To load the individual entries from a mounted Secret file, add a file import to your application's `application.properties`:
+
+[source,properties]
+----
+micronaut.config.import[0]=file:///etc/foo/application.properties
+----
+
+See xref:_reading_secret_resources_from_mounted_volumes[Reading Secret resources from mounted volumes] for an example Secret and volume mount.
 
 [NOTE]
 ====
