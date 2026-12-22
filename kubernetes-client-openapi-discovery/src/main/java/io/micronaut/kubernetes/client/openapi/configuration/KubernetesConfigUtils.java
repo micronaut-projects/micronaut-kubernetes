@@ -31,6 +31,7 @@ import io.micronaut.kubernetes.client.openapi.model.V1ObjectMeta;
 import io.micronaut.kubernetes.client.openapi.model.V1Pod;
 import io.micronaut.kubernetes.client.openapi.model.V1Secret;
 import io.micronaut.kubernetes.client.openapi.reactor.api.CoreV1ApiReactor;
+import io.micronaut.kubernetes.discovery.config.ConfigMapDataReader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +87,18 @@ public final class KubernetesConfigUtils {
     }
 
     /**
+     * Converts a {@link V1ConfigMap} into a {@link Map}. A single entry is parsed as a file
+     * only when a property source loader supports its extension. Otherwise the entries are literal properties.
+     *
+     * @param configMap             the {@link V1ConfigMap} instance
+     * @param propertySourceLoaders the collection of property source loaders
+     * @return {@link Map} instance
+     */
+    public static Map<String, Object> configMapAsMap(V1ConfigMap configMap, Collection<PropertySourceLoader> propertySourceLoaders) {
+        return ConfigMapDataReader.read(configMap.getData(), propertySourceLoaders);
+    }
+
+    /**
      * Creates a property name for property which contains resource version of given kubernetes object.
      *
      * @param kubernetesObject the kubernetes object
@@ -124,43 +137,6 @@ public final class KubernetesConfigUtils {
      */
     public static String createPropertySourceName(String filePath, Class<? extends KubernetesObject> type) {
         return PROPERTY_SOURCE_NAME_TEMPLATE.formatted(filePath, type.getSimpleName());
-    }
-
-    /**
-     * Converts a {@link V1ConfigMap} into a {@link Map}.
-     *
-     * @param configMap             the {@link V1ConfigMap} instance
-     * @param propertySourceLoaders the collection of property source loaders
-     * @return {@link Map} instance
-     */
-    public static Map<String, Object> configMapAsMap(V1ConfigMap configMap, Collection<PropertySourceLoader> propertySourceLoaders) {
-        Map<String, String> data = configMap.getData();
-        if (CollectionUtils.isEmpty(data)) {
-            return Collections.emptyMap();
-        }
-
-        Map.Entry<String, String> entry = data.entrySet().iterator().next();
-        Optional<String> extensionOpt = getExtension(entry.getKey());
-        if (data.size() > 1 || extensionOpt.isEmpty()) {
-            LOG.trace("Considering this ConfigMap as containing multiple literal key/values");
-            return new HashMap<>(data);
-        } else {
-            LOG.trace("Considering this ConfigMap as containing values from a single file");
-            String extension = extensionOpt.get();
-            Optional<PropertySourceLoader> propertySourceLoader = propertySourceLoaders.stream()
-                .filter(loader -> loader.getExtensions().contains(extension))
-                .findFirst();
-            if (propertySourceLoader.isEmpty()) {
-                Set<String> propertySourceExtensions = propertySourceLoader.stream()
-                    .flatMap(loader -> loader.getExtensions().stream())
-                    .collect(Collectors.toSet());
-                LOG.info("Could not find property source loader for extension '{}' from ConfigMap '{}'. Supported extensions: {}",
-                    extension, configMap.getMetadata().getName(), propertySourceExtensions);
-                return Collections.emptyMap();
-            } else {
-                return propertySourceLoader.get().read(entry.getKey(), entry.getValue().getBytes());
-            }
-        }
     }
 
     /**

@@ -56,14 +56,15 @@ kubernetes:
         - other-config-map
 ----
 
-Or:
+A namespace-wide scan also reads the `ca.crt` entry from the `kube-root-ca.crt` ConfigMap that Kubernetes creates.
+To omit that property, exclude the ConfigMap by name.
 
 [configuration]
 ----
 kubernetes:
   client:
     config-maps:
-      excludes: not-this-config-map
+      excludes: kube-root-ca.crt
 ----
 
 In addition to that, Kubernetes labels can be used to better match the config maps that should be available as property

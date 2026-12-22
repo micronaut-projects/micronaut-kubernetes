@@ -14,6 +14,7 @@ dependencies {
     api libs.io.kubernetes.client.java.extended
     api libs.micronaut.discovery.client
 
+    implementation projects.micronautKubernetesDiscoveryCommon
     implementation mn.micronaut.runtime
     implementation mn.micronaut.jackson.databind
 

@@ -148,11 +148,11 @@ class OpenApiConfigImportSpec extends KubernetesSpecification {
         testClient.config("cm-key-3") == "NOTHING"
         testClient.config("cm-key-4") == "NOTHING"
 
-        when: "new config maps are created"
+        when: "the unwatched ConfigMap is created before watched changes trigger a refresh"
+        KubernetesOperations.createConfigMap(coreV1Api, namespace, KubernetesModels.getConfigMapModel("cm-4", ["cm-key-4": "cm-value-4"], ["config-set": "two"]))
         KubernetesOperations.createConfigMap(coreV1Api, namespace, KubernetesModels.getConfigMapModel("cm-1", ["cm-key-1": "cm-value-1"], ["config-set": "one"]))
         KubernetesOperations.createConfigMap(coreV1Api, namespace, KubernetesModels.getConfigMapModel("cm-2", ["cm-key-2": "cm-value-2"], ["config-set": "one"]))
         KubernetesOperations.createConfigMap(coreV1Api, namespace, KubernetesModels.getConfigMapModel("cm-3", ["cm-key-3": "cm-value-3"], ["config-set": "one"]))
-        KubernetesOperations.createConfigMap(coreV1Api, namespace, KubernetesModels.getConfigMapModel("cm-4", ["cm-key-4": "cm-value-4"], ["config-set": "two"]))
 
         then: "values from those config maps are loaded into micronaut properties"
         conditions.eventually {
@@ -231,11 +231,11 @@ class OpenApiConfigImportSpec extends KubernetesSpecification {
         testClient.config("sec-key-3") == "NOTHING"
         testClient.config("sec-key-4") == "NOTHING"
 
-        when: "new secrets are created\""
+        when: "the unwatched Secret is created before watched changes trigger a refresh"
+        KubernetesOperations.createSecret(coreV1Api, namespace, KubernetesModels.getSecretModel("sec-4", ["sec-key-4": "sec-value-4".bytes], ["config-set": "two"]))
         KubernetesOperations.createSecret(coreV1Api, namespace, KubernetesModels.getSecretModel("sec-1", ["sec-key-1": "sec-value-1".bytes], ["config-set": "one"]))
         KubernetesOperations.createSecret(coreV1Api, namespace, KubernetesModels.getSecretModel("sec-2", ["sec-key-2": "sec-value-2".bytes], ["config-set": "one"]))
         KubernetesOperations.createSecret(coreV1Api, namespace, KubernetesModels.getSecretModel("sec-3", ["sec-key-3": "sec-value-3".bytes], ["config-set": "one"]))
-        KubernetesOperations.createSecret(coreV1Api, namespace, KubernetesModels.getSecretModel("sec-4", ["sec-key-4": "sec-value-4".bytes], ["config-set": "two"]))
 
         then: "values from those secrets are loaded into micronaut properties"
         conditions.eventually {
