@@ -12,6 +12,7 @@ dependencies {
     annotationProcessor(mn.micronaut.inject.java)
     implementation(mn.micronaut.context)
 
+    testAnnotationProcessor(mn.micronaut.inject.java)
     testImplementation(mn.micronaut.inject.groovy)
     testImplementation(mnTest.micronaut.test.spock)
 }

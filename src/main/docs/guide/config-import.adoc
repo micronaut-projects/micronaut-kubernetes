@@ -161,9 +161,8 @@ spec:
       name: mounted-config
 ----
 
-This makes Kubernetes create one file per data entry:
-
-* `/etc/configuration/mounted.yml`
+Kubernetes uses each data key as the filename by default. Here it creates `/etc/configuration/mounted.yml`.
+If you rename a file with `items[].path`, use the resulting filename in your file import.
 
 To import that mounted file, use a standard Micronaut file import:
 
@@ -191,9 +190,12 @@ If the same property key is defined in multiple imports, normal Micronaut proper
 ### Watching for changes in ConfigMaps
 
 Watching for ConfigMap changes is enabled by default for `kubernetes:` imports.
+Grant the pod's service account permission to read and watch ConfigMaps in the target namespace.
+For example, bind a Role with the `get`, `list`, and `watch` verbs on `configmaps` in the core API group (`""`).
+
 For `file:` imports, see xref:_reloading_mounted_configmaps_and_secrets[Reloading mounted ConfigMaps and Secrets].
 
-The following import explicitly enables it:
+The following import explicitly enables the API watch.
 
 [configuration]
 ----
@@ -203,10 +205,8 @@ micronaut:
       - optional:kubernetes://config-map?name=my-config-map&watch=true
 ----
 
-When watch is enabled, matching ``ConfigMap`` resources added, modified, or deleted in Kubernetes will be propagated to
-the Micronaut `Environment` and refresh it.
-
-This means those changes become available in your application without a restart.
+When a matching ConfigMap is added, modified, or deleted, Micronaut refreshes the `Environment`.
+See xref:_refreshing_configuration_in_application_beans[Refreshing configuration in application beans] to read the new values without restarting the pod.
 
 To disable watching for ConfigMap changes, set `watch=false` in the import URI.
 
@@ -375,12 +375,12 @@ Mounted secret files and Kubernetes API imports can be combined by listing both 
 ### Watching for changes in Secrets
 
 Watching for Secret changes is enabled by default for `kubernetes:` imports.
+The pod's service account needs permission to read and watch the imported Secrets in the target namespace.
+
 For `file:` imports, see xref:_reloading_mounted_configmaps_and_secrets[Reloading mounted ConfigMaps and Secrets].
 
-If watch is enabled, this configuration module will watch for matching ``Secret`` resources added, modified, or deleted,
-and the changes will be propagated to the `Environment` and refresh it.
-
-This means those changes become available in your application without a restart.
+When a matching Secret is added, modified, or deleted, Micronaut refreshes the `Environment`.
+See xref:_refreshing_configuration_in_application_beans[Refreshing configuration in application beans] to read the new values without restarting the pod.
 
 The following import explicitly enables it:
 
@@ -433,8 +433,26 @@ Subsequent checks reload the environment, including other configured imports, wh
 Micronaut publishes a `RefreshEvent` only if properties changed. If a listener throws during publication, the watcher retries
 on the next check. Listeners that already handled the event may receive the same changes again.
 
-A mutable `@ConfigurationProperties` bean can receive updated values.
-Use `@Refreshable` on a service that needs to be recreated when an injected value changes.
+See xref:_refreshing_configuration_in_application_beans[Refreshing configuration in application beans] to use the updated values.
 
 NOTE: Kubernetes can take time to project updates into the pod. A shorter polling interval only affects the time after projection.
 Mount the whole volume. Kubernetes does not propagate updates to `subPath` mounts or environment variables.
+
+## Refreshing configuration in application beans
+
+When a Kubernetes API watch or the mounted volume watcher detects changed properties, Micronaut refreshes the
+`Environment` and publishes a `RefreshEvent`. Loading a file with `micronaut.config.files` or a `file:` import alone
+does not start a watcher.
+
+For example, suppose an imported `app.properties` file contains `app.color=white`.
+Bind the value to a mutable `@ConfigurationProperties` bean.
+
+snippet::io.micronaut.kubernetes.volumes.AppConfiguration[project="kubernetes-volume-watcher", source="test", language="java", tags="class"]
+
+Inject `AppConfiguration` into your service and call `getColor()` each time you need the current value.
+If you change `app.color` to `blue`, the same bean returns `blue` after the refresh.
+The configuration bean does not need `@Refreshable`.
+
+A service that copies the color into a field at construction time keeps the original value.
+If the service needs to be recreated, annotate the service with `@Refreshable("app.color")`.
+Micronaut then creates a new instance on the next use after `app.color` changes.

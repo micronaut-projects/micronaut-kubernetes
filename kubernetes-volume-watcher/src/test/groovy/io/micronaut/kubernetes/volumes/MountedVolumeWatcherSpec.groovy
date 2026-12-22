@@ -1,7 +1,6 @@
 package io.micronaut.kubernetes.volumes
 
 import io.micronaut.context.ApplicationContext
-import io.micronaut.context.annotation.ConfigurationProperties
 import io.micronaut.context.annotation.Value
 import io.micronaut.context.env.Environment
 import io.micronaut.context.event.ApplicationEventPublisher
@@ -63,7 +62,7 @@ class MountedVolumeWatcherSpec extends Specification {
                 'kubernetes.volumes.watch.interval': '50ms'
         ])
         assert context.getBean(MountedVolumeWatchConfiguration).interval == Duration.ofMillis(50)
-        def settings = context.getBean(Settings)
+        def settings = context.getBean(AppConfiguration)
         def client = context.getBean(Client)
         def conditions = new PollingConditions(timeout: 5)
         assert settings.color == 'white'
@@ -333,11 +332,6 @@ class MountedVolumeWatcherSpec extends Specification {
                 Files.createSymbolicLink(root.resolve(name), Path.of('..data', name))
             }
         }
-    }
-
-    @ConfigurationProperties('app')
-    static class Settings {
-        String color
     }
 
     @Refreshable('app.token')
