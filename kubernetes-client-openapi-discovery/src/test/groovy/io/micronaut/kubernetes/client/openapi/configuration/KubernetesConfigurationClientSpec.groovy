@@ -28,6 +28,7 @@ import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.createPo
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.createSecret
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.deleteConfigMap
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.deleteSecret
+import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.getConfigMap
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.replaceConfigMap
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.replaceSecret
 
@@ -96,6 +97,11 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
         V1PodSpec podSpec2 = getPodSpecModel([getContainerModel("test-cont-2")])
         V1Pod pod2 = getPodModel(POD_NAME, podSpec2, ["podLabelKey20": "podLabelValue20"])
         createPod(api, NAMESPACE_NAME_2, pod2)
+
+        // Kubernetes publishes the namespace root CA asynchronously after namespace creation.
+        new PollingConditions(timeout: 10).eventually {
+            assert getConfigMap(api, ROOT_CA_CONFIG_MAP, NAMESPACE_NAME_1).data.containsKey("ca.crt")
+        }
     }
 
     void "read json, properties, yml and literal config maps"() {
