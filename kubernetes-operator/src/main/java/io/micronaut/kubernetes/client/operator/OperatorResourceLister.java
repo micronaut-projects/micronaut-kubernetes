@@ -18,6 +18,7 @@ package io.micronaut.kubernetes.client.operator;
 import io.kubernetes.client.common.KubernetesObject;
 import io.kubernetes.client.extended.controller.reconciler.Request;
 import io.kubernetes.client.informer.SharedIndexInformer;
+import io.kubernetes.client.util.Namespaces;
 import io.kubernetes.client.util.Strings;
 import io.micronaut.kubernetes.client.informer.SharedIndexInformerFactory;
 import org.apache.commons.collections4.map.HashedMap;
@@ -56,11 +57,17 @@ public class OperatorResourceLister<ApiType extends KubernetesObject> {
      */
     @SuppressWarnings("unchecked")
     public Optional<ApiType> get(Request request) {
-        final SharedIndexInformer<ApiType> sharedIndexInformer = informerMap.computeIfAbsent(request.getNamespace(), namespace -> {
+        String resourceNamespace = request.getNamespace();
+        String informerNamespace = controllerConfiguration.getNamespaces().contains(Namespaces.NAMESPACE_ALL)
+                ? Namespaces.NAMESPACE_ALL : resourceNamespace;
+        final SharedIndexInformer<ApiType> sharedIndexInformer = informerMap.computeIfAbsent(informerNamespace, namespace -> {
             Class<? extends KubernetesObject> apiType = controllerConfiguration.getApiType();
             return (SharedIndexInformer<ApiType>) sharedIndexInformerFactory.getExistingSharedIndexInformer(namespace, apiType);
         });
-        final String key = metaNamespaceKeyFunc(request.getNamespace(), request.getName());
+        if (sharedIndexInformer == null) {
+            return Optional.empty();
+        }
+        final String key = metaNamespaceKeyFunc(resourceNamespace, request.getName());
         return Optional.ofNullable(sharedIndexInformer.getIndexer().getByKey(key));
     }
 
