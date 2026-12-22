@@ -51,6 +51,12 @@ Supported formats for ``ConfigMap`` resources are:
 * JSON
 * Literal values
 
+When reading a ConfigMap through the Kubernetes API, Micronaut treats the entries as literal properties by default.
+If the ConfigMap has exactly one data entry and a registered property source loader supports the key's extension,
+Micronaut parses the value as a configuration file.
+For example, a single `datasources.default.url` key supplies the JDBC URL directly, while a single `application.properties`
+key supplies a file whose contents are parsed into individual properties.
+
 To import a specific ``ConfigMap`` by name, add an entry such as:
 
 [configuration]

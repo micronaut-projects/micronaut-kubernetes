@@ -80,6 +80,8 @@ class KubernetesConfigImportSpec extends K3sContainerSpec {
         createConfigMap(NAMESPACE_NAME_1, getPropertiesConfigMap())
         createConfigMap(NAMESPACE_NAME_1, getYmlConfigMap())
         createConfigMap(NAMESPACE_NAME_1, getLiteralConfigMap())
+        createConfigMap(NAMESPACE_NAME_1, getConfigMapModel("database", ["datasources.default.url": "jdbc:postgresql://localhost/mydb"]))
+        createConfigMap(NAMESPACE_NAME_1, getConfigMapModel("greeting", ["message": "hello"]))
 
         V1Secret secret1 = getSecretModel(SECRET_NAME_1, ["secretKey11": "secretValue11".bytes, "secretKey12": "secretValue12".bytes], ["podLabelKey1": "podLabelValue1"])
         createSecret(NAMESPACE_NAME_1, secret1)
@@ -113,7 +115,9 @@ class KubernetesConfigImportSpec extends K3sContainerSpec {
                 "micronaut.config.import[0]"         : "kubernetes://config-map?name=order-config-json&watch=false",
                 "micronaut.config.import[1]"         : "kubernetes://config-map?name=order-config-properties&watch=false",
                 "micronaut.config.import[2]"         : "kubernetes://config-map?name=order-config-yml&watch=false",
-                "micronaut.config.import[3]"         : "kubernetes://config-map?name=order-config-literal&watch=false"
+                "micronaut.config.import[3]"         : "kubernetes://config-map?name=order-config-literal&watch=false",
+                "micronaut.config.import[4]"         : "kubernetes://config-map?name=database&watch=false",
+                "micronaut.config.import[5]"         : "kubernetes://config-map?name=greeting&watch=false"
         ], Environment.KUBERNETES)
 
         expect:
@@ -140,6 +144,8 @@ class KubernetesConfigImportSpec extends K3sContainerSpec {
 
         getStringProperty(context, "literal.order-id") == "order-id-4"
         getStringProperty(context, "literal.customer-id") == "customer-id-4"
+        getStringProperty(context, "message") == "hello"
+        getStringProperty(context, "datasources.default.url") == "jdbc:postgresql://localhost/mydb"
 
         cleanup:
         context?.close()

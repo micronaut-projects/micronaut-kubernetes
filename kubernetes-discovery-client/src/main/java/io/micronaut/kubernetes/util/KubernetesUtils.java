@@ -33,6 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -100,7 +101,8 @@ public class KubernetesUtils {
     }
 
     /**
-     * Converts a {@link V1ConfigMap} into a {@link Map}.
+     * Converts a {@link V1ConfigMap} into a {@link Map}. A single entry is parsed as a file
+     * only when a property source loader supports its extension. Otherwise the entries are literal properties.
      *
      * @param configMap             the {@link V1ConfigMap} instance
      * @param propertySourceLoaders the collection of property source loaders
@@ -112,28 +114,19 @@ public class KubernetesUtils {
             return Collections.emptyMap();
         }
 
-        Map.Entry<String, String> entry = data.entrySet().iterator().next();
-        Optional<String> extensionOpt = getExtension(entry.getKey());
-        if (data.size() > 1 || extensionOpt.isEmpty()) {
-            LOG.trace("Considering this ConfigMap as containing multiple literal key/values");
-            return new HashMap<>(data);
-        } else {
-            LOG.trace("Considering this ConfigMap as containing values from a single file");
-            String extension = extensionOpt.get();
-            Optional<PropertySourceLoader> propertySourceLoader = propertySourceLoaders.stream()
-                .filter(loader -> loader.getExtensions().contains(extension))
-                .findFirst();
-            if (propertySourceLoader.isEmpty()) {
-                Set<String> propertySourceExtensions = propertySourceLoader.stream()
-                    .flatMap(loader -> loader.getExtensions().stream())
-                    .collect(Collectors.toSet());
-                LOG.info("Could not find property source loader for extension '{}' from ConfigMap '{}'. Supported extensions: {}",
-                    extension, configMap.getMetadata().getName(), propertySourceExtensions);
-                return Collections.emptyMap();
-            } else {
-                return propertySourceLoader.get().read(entry.getKey(), entry.getValue().getBytes());
+        if (data.size() == 1) {
+            Map.Entry<String, String> entry = data.entrySet().iterator().next();
+            Optional<PropertySourceLoader> loader = getExtension(entry.getKey())
+                .flatMap(extension -> propertySourceLoaders.stream()
+                    .filter(candidate -> candidate.getExtensions().contains(extension))
+                    .findFirst());
+            if (loader.isPresent()) {
+                LOG.trace("Reading ConfigMap data as a single configuration file");
+                return loader.get().read(entry.getKey(), entry.getValue().getBytes(StandardCharsets.UTF_8));
             }
         }
+        LOG.trace("Reading ConfigMap data as literal properties");
+        return new HashMap<>(data);
     }
 
     /**
