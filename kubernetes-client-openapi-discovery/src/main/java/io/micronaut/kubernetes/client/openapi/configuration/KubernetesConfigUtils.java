@@ -31,12 +31,12 @@ import io.micronaut.kubernetes.client.openapi.model.V1ObjectMeta;
 import io.micronaut.kubernetes.client.openapi.model.V1Pod;
 import io.micronaut.kubernetes.client.openapi.model.V1Secret;
 import io.micronaut.kubernetes.client.openapi.reactor.api.CoreV1ApiReactor;
+import io.micronaut.kubernetes.discovery.config.ConfigMapDataReader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -87,6 +87,18 @@ public final class KubernetesConfigUtils {
     }
 
     /**
+     * Converts a {@link V1ConfigMap} into a {@link Map}. A single entry is parsed as a file
+     * only when a property source loader supports its extension. Otherwise the entries are literal properties.
+     *
+     * @param configMap             the {@link V1ConfigMap} instance
+     * @param propertySourceLoaders the collection of property source loaders
+     * @return {@link Map} instance
+     */
+    public static Map<String, Object> configMapAsMap(V1ConfigMap configMap, Collection<PropertySourceLoader> propertySourceLoaders) {
+        return ConfigMapDataReader.read(configMap.getData(), propertySourceLoaders);
+    }
+
+    /**
      * Creates a property name for property which contains resource version of given kubernetes object.
      *
      * @param kubernetesObject the kubernetes object
@@ -125,35 +137,6 @@ public final class KubernetesConfigUtils {
      */
     public static String createPropertySourceName(String filePath, Class<? extends KubernetesObject> type) {
         return PROPERTY_SOURCE_NAME_TEMPLATE.formatted(filePath, type.getSimpleName());
-    }
-
-    /**
-     * Converts a {@link V1ConfigMap} into a {@link Map}. A single entry is parsed as a file
-     * only when a property source loader supports its extension. Otherwise the entries are literal properties.
-     *
-     * @param configMap             the {@link V1ConfigMap} instance
-     * @param propertySourceLoaders the collection of property source loaders
-     * @return {@link Map} instance
-     */
-    public static Map<String, Object> configMapAsMap(V1ConfigMap configMap, Collection<PropertySourceLoader> propertySourceLoaders) {
-        Map<String, String> data = configMap.getData();
-        if (CollectionUtils.isEmpty(data)) {
-            return Collections.emptyMap();
-        }
-
-        if (data.size() == 1) {
-            Map.Entry<String, String> entry = data.entrySet().iterator().next();
-            Optional<PropertySourceLoader> loader = getExtension(entry.getKey())
-                .flatMap(extension -> propertySourceLoaders.stream()
-                    .filter(candidate -> candidate.getExtensions().contains(extension))
-                    .findFirst());
-            if (loader.isPresent()) {
-                LOG.trace("Reading ConfigMap data as a single configuration file");
-                return loader.get().read(entry.getKey(), entry.getValue().getBytes(StandardCharsets.UTF_8));
-            }
-        }
-        LOG.trace("Reading ConfigMap data as literal properties");
-        return new HashMap<>(data);
     }
 
     /**

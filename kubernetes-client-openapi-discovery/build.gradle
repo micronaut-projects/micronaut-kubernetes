@@ -5,6 +5,7 @@ plugins {
 dependencies {
     api(projects.micronautKubernetesClientOpenapiInformer)
     api(libs.micronaut.discovery.client)
+    implementation(projects.micronautKubernetesDiscoveryCommon)
     compileOnly(mn.micronaut.management)
 
     testImplementation(projects.testUtilsOpenapi)

@@ -28,12 +28,12 @@ import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.util.CollectionUtils;
 import io.micronaut.core.util.StringUtils;
 import io.micronaut.kubernetes.client.reactor.CoreV1ApiReactorClient;
+import io.micronaut.kubernetes.discovery.config.ConfigMapDataReader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -109,24 +109,7 @@ public class KubernetesUtils {
      * @return {@link Map} instance
      */
     public static Map<String, Object> configMapAsMap(V1ConfigMap configMap, Collection<PropertySourceLoader> propertySourceLoaders) {
-        Map<String, String> data = configMap.getData();
-        if (CollectionUtils.isEmpty(data)) {
-            return Collections.emptyMap();
-        }
-
-        if (data.size() == 1) {
-            Map.Entry<String, String> entry = data.entrySet().iterator().next();
-            Optional<PropertySourceLoader> loader = getExtension(entry.getKey())
-                .flatMap(extension -> propertySourceLoaders.stream()
-                    .filter(candidate -> candidate.getExtensions().contains(extension))
-                    .findFirst());
-            if (loader.isPresent()) {
-                LOG.trace("Reading ConfigMap data as a single configuration file");
-                return loader.get().read(entry.getKey(), entry.getValue().getBytes(StandardCharsets.UTF_8));
-            }
-        }
-        LOG.trace("Reading ConfigMap data as literal properties");
-        return new HashMap<>(data);
+        return ConfigMapDataReader.read(configMap.getData(), propertySourceLoaders);
     }
 
     /**
