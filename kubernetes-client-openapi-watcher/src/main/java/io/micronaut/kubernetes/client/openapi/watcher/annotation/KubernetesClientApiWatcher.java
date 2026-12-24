@@ -27,9 +27,10 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
  * Marks a declarative HTTP client as a Kubernetes API client that watches resources.
  *
  * <p>The clients of the built-in resources have this annotation. Add it to the client of a custom resource, so that an
- * informer finds the method that watches the resource. That method returns a {@link reactor.core.publisher.Flux} of
- * {@link io.micronaut.kubernetes.client.openapi.watcher.WatchEvent}. If it has a {@code namespace} parameter, it is used
- * for informers of a namespace, otherwise for informers of all namespaces.</p>
+ * informer finds the method that watches the resource. For a resource class {@code MyResource}, that method returns
+ * {@code Flux<WatchEvent<MyResource>>}: the type argument of the
+ * {@link io.micronaut.kubernetes.client.openapi.watcher.WatchEvent} tells which resource it watches. If the method has a
+ * {@code namespace} parameter, it is used for informers of a namespace, otherwise for informers of all namespaces.</p>
  */
 @Executable(processOnStartup = true)
 @Retention(RUNTIME)
