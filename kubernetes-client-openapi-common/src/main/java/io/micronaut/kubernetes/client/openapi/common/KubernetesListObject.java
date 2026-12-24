@@ -15,13 +15,12 @@
  */
 package io.micronaut.kubernetes.client.openapi.common;
 
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.kubernetes.client.openapi.model.V1ListMeta;
 
 import java.util.List;
 
 /**
- * Common accessors for kubernetes list objects.
+ * Common accessors for kubernetes list objects. A class that models a list of custom resources implements this interface.
  *
  * <p>
  * The code has been copied from the official client and modified:
@@ -29,7 +28,6 @@ import java.util.List;
  * </p>
  */
 @SuppressWarnings("java:S1452")
-@Internal
 public interface KubernetesListObject extends KubernetesType {
 
     /**
