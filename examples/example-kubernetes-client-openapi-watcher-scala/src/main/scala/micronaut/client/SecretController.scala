@@ -2,16 +2,28 @@ package micronaut.client
 
 import io.micronaut.http.annotation.{Controller, Get}
 import io.micronaut.kubernetes.client.openapi.watcher.api.CoreV1ApiWatcher
+import jakarta.annotation.PreDestroy
 import jakarta.validation.constraints.NotNull
 import org.slf4j.LoggerFactory
+import reactor.core.Disposable
+
+import java.util.concurrent.ConcurrentHashMap
 
 @Controller("/secrets")
 class SecretController(coreV1ApiWatcher: CoreV1ApiWatcher):
 
   private val log = LoggerFactory.getLogger(classOf[SecretController])
+  private val watches = ConcurrentHashMap[String, Disposable]()
 
   @Get("/{namespace}")
   def startWatchingSecrets(@NotNull namespace: String): Unit =
-    coreV1ApiWatcher
-      .listNamespacedSecret(namespace, null, null, null, null, null, null, null, null, null, null, null, true)
-      .subscribe(event => log.info(event.toString))
+    watches.computeIfAbsent(
+      namespace,
+      _ => coreV1ApiWatcher
+        .listNamespacedSecret(namespace, null, null, null, null, null, null, null, null, null, null, null, true)
+        .subscribe(event => log.info(event.toString))
+    )
+
+  @PreDestroy
+  def stopWatchingSecrets(): Unit =
+    watches.values.forEach(_.dispose())

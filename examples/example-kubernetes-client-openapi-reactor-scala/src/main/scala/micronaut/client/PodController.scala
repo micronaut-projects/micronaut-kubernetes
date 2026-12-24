@@ -1,6 +1,7 @@
 package micronaut.client
 
 import io.micronaut.http.annotation.{Controller, Get}
+import io.micronaut.kubernetes.client.openapi.model.V1Pod
 import io.micronaut.kubernetes.client.openapi.reactor.api.CoreV1ApiReactor
 import jakarta.validation.constraints.NotNull
 import reactor.core.publisher.Mono
@@ -13,7 +14,7 @@ class PodController(coreV1ApiReactor: CoreV1ApiReactor):
   @Get("/{namespace}/{name}")
   def getPod(@NotNull namespace: String, @NotNull name: String): Mono[String] =
     coreV1ApiReactor.readNamespacedPod(name, namespace, null)
-      .map(_.getStatus.getPhase)
+      .mapNotNull(phase(_).orNull)
 
   @Get("/{namespace}")
   def getPods(@NotNull namespace: String): Mono[Map[String, String]] =
@@ -21,7 +22,9 @@ class PodController(coreV1ApiReactor: CoreV1ApiReactor):
       .listNamespacedPod(namespace, null, null, null, null, null, null, null, null, null, null, null, null)
       .map(
         _.getItems.asScala
-          .filter(_.getStatus != null)
-          .map(pod => pod.getMetadata.getName -> pod.getStatus.getPhase)
+          .flatMap(pod => phase(pod).map(pod.getMetadata.getName -> _))
           .toMap
       )
+
+  private def phase(pod: V1Pod): Option[String] =
+    Option(pod.getStatus).flatMap(status => Option(status.getPhase))

@@ -9,6 +9,6 @@ import reactor.core.publisher.Mono
 @Singleton
 class MyService(coreV1ApiReactorClient: CoreV1ApiReactorClient):
 
-  def myMethod(namespace: String): Unit =
-    val v1PodList: Mono[V1PodList] = coreV1ApiReactorClient.listNamespacedPod(namespace).execute()
+  def myMethod(namespace: String): Mono[V1PodList] =
+    coreV1ApiReactorClient.listNamespacedPod(namespace).execute()
 //end::class[]

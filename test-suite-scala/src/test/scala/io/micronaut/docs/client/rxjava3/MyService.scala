@@ -9,6 +9,6 @@ import jakarta.inject.Singleton
 @Singleton
 class MyService(coreV1ApiRxClient: CoreV1ApiRxClient):
 
-  def myMethod(namespace: String): Unit =
-    val v1PodList: Single[V1PodList] = coreV1ApiRxClient.listNamespacedPod(namespace).execute()
+  def myMethod(namespace: String): Single[V1PodList] =
+    coreV1ApiRxClient.listNamespacedPod(namespace).execute()
 //end::class[]
