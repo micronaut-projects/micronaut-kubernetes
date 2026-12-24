@@ -14,6 +14,7 @@ micronaut {
 
 dependencies {
     implementation(projects.micronautKubernetesClientOpenapiWatcher)
+    testImplementation(mnLogging.logback.classic)
 }
 
 application {

@@ -8,6 +8,8 @@ Then you can simply use Micronaut injection to get configured apis object from p
 
 snippet::micronaut.client.SecretController[project-base="examples/example-kubernetes-client-openapi-watcher", source="main"]
 
+<1> Only the name of the secret is logged. The event holds the whole object, so logging the event itself can write the values of the secret to the log
+
 [IMPORTANT]
 The streaming will work only if the `watch` parameter is set to `true`.
 
