@@ -17,9 +17,9 @@ class SecretController(coreV1ApiWatcher: CoreV1ApiWatcher):
 
   @Get("/{namespace}")
   def startWatchingSecrets(@NotNull namespace: String): Unit =
-    watches.computeIfAbsent(
+    watches.compute(
       namespace,
-      _ => coreV1ApiWatcher
+      (_, current) => if current != null && !current.isDisposed then current else coreV1ApiWatcher
         .listNamespacedSecret(namespace, null, null, null, null, null, null, null, null, null, null, null, true)
         .subscribe(event => log.info(event.toString))
     )

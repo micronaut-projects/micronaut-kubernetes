@@ -12,7 +12,7 @@ import jakarta.inject.Inject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.{mock, when}
-import reactor.core.publisher.Flux
+import reactor.core.publisher.{Flux, Sinks}
 
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -20,12 +20,13 @@ import java.util.concurrent.atomic.AtomicInteger
 class SecretControllerTest @Inject() (@Client("/") httpClient: HttpClient, secretController: SecretController):
 
   private val active = AtomicInteger()
+  private var stream = Sinks.empty[WatchEvent[V1Secret]]()
 
   @MockBean(classOf[CoreV1ApiWatcher])
   def coreV1ApiWatcher(): CoreV1ApiWatcher =
-    val events = Flux.never[WatchEvent[V1Secret]]()
+    val events = Flux.defer(() => stream.asMono)
       .doOnSubscribe(_ => active.incrementAndGet())
-      .doOnCancel(() => active.decrementAndGet())
+      .doFinally(_ => active.decrementAndGet())
     val api = mock(classOf[CoreV1ApiWatcher])
     when(api.listNamespacedSecret("default", null, null, null, null, null, null, null, null, null, null, null, true))
       .thenReturn(events)
@@ -34,6 +35,13 @@ class SecretControllerTest @Inject() (@Client("/") httpClient: HttpClient, secre
   @Test
   def testTheSecretsOfANamespaceAreWatchedOnce(): Unit =
     assertEquals(HttpStatus.OK, httpClient.toBlocking.exchange[Any]("/secrets/default").getStatus)
+    assertEquals(HttpStatus.OK, httpClient.toBlocking.exchange[Any]("/secrets/default").getStatus)
+    assertEquals(1, active.get)
+
+    stream.tryEmitEmpty() // Kubernetes ends the watch
+    assertEquals(0, active.get)
+
+    stream = Sinks.empty()
     assertEquals(HttpStatus.OK, httpClient.toBlocking.exchange[Any]("/secrets/default").getStatus)
     assertEquals(1, active.get)
 
