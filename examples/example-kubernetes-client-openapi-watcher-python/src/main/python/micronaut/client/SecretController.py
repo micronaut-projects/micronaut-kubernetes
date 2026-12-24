@@ -17,4 +17,11 @@ class SecretController:
     @Get("/{namespace}")
     def start_watching_secrets(self, namespace: Annotated[str, NotNull]) -> None:
         self.core_v1_api_watcher.listNamespacedSecret(namespace, None, None, None, None, None, None, None, None, None, None, None, True) \
-            .subscribe(lambda event: LOG.info(str(event)))
+            .subscribe(self.log_event)
+
+    def log_event(self, event) -> None:
+        secret = event.object()
+        if secret is not None:
+            LOG.info("%s secret %s", event.type(), secret.getMetadata().getName())  # <1>
+        else:
+            LOG.warning("%s %s", event.type(), event.status())

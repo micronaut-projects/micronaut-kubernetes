@@ -20,6 +20,13 @@ open class SecretController {
     @Get("/{namespace}")
     open fun startWatchingSecrets(@NotNull namespace: String) {
         coreV1ApiWatcher.listNamespacedSecret(namespace, null, null, null, null, null, null, null, null, null, null, null, true)
-            .subscribe { event -> LOG.info(event.toString()) }
+            .subscribe { event ->
+                val secret = event.`object`
+                if (secret != null) {
+                    LOG.info("{} secret {}", event.type, secret.metadata?.name) // <1>
+                } else {
+                    LOG.warn("{} {}", event.type, event.status)
+                }
+            }
     }
 }
