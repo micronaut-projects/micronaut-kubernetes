@@ -1,6 +1,7 @@
 // tag::reconciler[]
 // end::reconciler[]
 import { Requires } from "java:io.micronaut.context.annotation";
+import { JsonMapper } from "java:io.micronaut.json";
 import { CoreV1Api } from "java:io.micronaut.kubernetes.client.openapi.api";
 // tag::reconciler[]
 import { Informer } from "java:io.micronaut.kubernetes.client.openapi.informer.handler";
@@ -21,7 +22,7 @@ import { HashMap } from "java:java.util";
 export class ConfigMapReconciler implements ResourceReconciler<V1ConfigMap> { // <2>
 
     // end::reconciler[]
-    constructor(private readonly coreV1Api: CoreV1Api) {
+    constructor(private readonly coreV1Api: CoreV1Api, private readonly jsonMapper: JsonMapper) {
     }
 
     // tag::reconciler[]
@@ -31,14 +32,16 @@ export class ConfigMapReconciler implements ResourceReconciler<V1ConfigMap> { //
         // .. reconcile  <5>
         // end::reconciler[]
         console.log(`Reconciling config map: ${request}`);
-        const metadata = configMap?.getMetadata();
-        if (configMap && metadata) {
-            const annotations = metadata.getAnnotations() ?? new HashMap<string, string>();
-            if (!annotations.containsKey("io.micronaut.operator")) {
+        if (configMap && !configMap.getMetadata()?.getAnnotations()?.containsKey("io.micronaut.operator")) {
+            // a copy, as the lister returns the object of the cache, which only a successful update may change
+            const changed = this.jsonMapper.readValue(this.jsonMapper.writeValueAsString(configMap), V1ConfigMap);
+            const metadata = changed?.getMetadata();
+            if (changed && metadata) {
+                const annotations = metadata.getAnnotations() ?? new HashMap<string, string>();
                 annotations.put("io.micronaut.operator", "processed");
                 metadata.setAnnotations(annotations);
                 try {
-                    this.coreV1Api.replaceNamespacedConfigMap(metadata.getName(), metadata.getNamespace(), configMap, null, null, null, null);
+                    this.coreV1Api.replaceNamespacedConfigMap(metadata.getName(), metadata.getNamespace(), changed, null, null, null, null);
                 } catch (e) {
                     console.error("Failed to update config map", e);
                     return new Result(true, Duration.ofSeconds(2));

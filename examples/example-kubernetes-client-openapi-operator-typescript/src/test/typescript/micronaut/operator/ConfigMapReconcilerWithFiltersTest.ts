@@ -14,10 +14,14 @@ export class ConfigMapReconcilerWithFiltersTest {
     @Test
     async itReconcilesOnlyWhatTheFiltersLetThrough(): Promise<void> {
         const log = new LoggedMessages("micronaut.operator.ConfigMapReconcilerWithFilters");
-        const reconciled = (name: string) => [...log.messages()].some(message => message.includes(name));
-        InMemoryKubernetesApi.put(CONFIG_MAPS, JSON.stringify({ metadata: { name: "without-annotation" } }));
-        InMemoryKubernetesApi.put(CONFIG_MAPS, JSON.stringify({ metadata: { name: "with-annotation", annotations: { "io.micronaut.operator": "true" } } }));
-        await eventually(() => reconciled("with-annotation"));
-        Assertions.assertFalse(reconciled("without-annotation"));
+        try {
+            const reconciled = (name: string) => [...log.messages()].some(message => message.includes(name));
+            InMemoryKubernetesApi.put(CONFIG_MAPS, JSON.stringify({ metadata: { name: "without-annotation" } }));
+            InMemoryKubernetesApi.put(CONFIG_MAPS, JSON.stringify({ metadata: { name: "with-annotation", annotations: { "io.micronaut.operator": "true" } } }));
+            await eventually(() => reconciled("with-annotation"));
+            Assertions.assertFalse(reconciled("without-annotation"));
+        } finally {
+            log.close();
+        }
     }
 }

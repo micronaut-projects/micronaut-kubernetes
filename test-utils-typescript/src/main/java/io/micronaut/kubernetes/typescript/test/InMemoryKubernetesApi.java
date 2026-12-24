@@ -32,10 +32,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The part of the Kubernetes API that the samples use: it stores objects in memory, lists and watches them.
@@ -47,6 +51,9 @@ public final class InMemoryKubernetesApi {
      * The namespace that the clients use.
      */
     public static final String NAMESPACE = "default";
+
+    // as the real API does, a watch ends after some time, and its client opens another
+    private static final long WATCH_NANOS = TimeUnit.SECONDS.toNanos(60);
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -65,12 +72,14 @@ public final class InMemoryKubernetesApi {
     private final Map<String, ObjectNode> objects = new TreeMap<>();
     private final List<Event> events = new ArrayList<>();
     private final List<String> requests = new ArrayList<>();
+    private final Map<String, Integer> watches = new HashMap<>();
+    private final Set<String> failing = new HashSet<>();
     private long version;
 
     private InMemoryKubernetesApi() {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-            // a watch keeps its thread until the client goes away
+            // a watch keeps its thread while it is open
             server.setExecutor(Executors.newCachedThreadPool(task -> {
                 Thread thread = new Thread(task, "in-memory-kubernetes-api");
                 thread.setDaemon(true);
@@ -159,6 +168,31 @@ public final class InMemoryKubernetesApi {
         }
     }
 
+    /**
+     * @param collection The path of a collection
+     * @return How many watches of the collection are open
+     */
+    public static int watches(String collection) {
+        synchronized (INSTANCE) {
+            return INSTANCE.watches.getOrDefault(collection, 0);
+        }
+    }
+
+    /**
+     * Refuses the next update of an object that a client sends.
+     *
+     * @param path The path of the object
+     */
+    public static void failNextUpdate(String path) {
+        synchronized (INSTANCE) {
+            INSTANCE.failing.add(path);
+        }
+    }
+
+    private synchronized boolean fails(String path) {
+        return failing.remove(path);
+    }
+
     private synchronized ObjectNode store(String collection, ObjectNode object) {
         ObjectNode metadata = object.withObject("/metadata");
         String path = collection + "/" + metadata.path("name").asString();
@@ -213,8 +247,14 @@ public final class InMemoryKubernetesApi {
                 switch (exchange.getRequestMethod()) {
                     case "GET" -> respond(exchange, KINDS.containsKey(last) ? list(path) : find(path));
                     case "POST" -> respond(exchange, 201, store(path, (ObjectNode) JSON.readTree(body)));
-                    case "PUT" -> respond(exchange, 200,
-                        store(path.substring(0, path.lastIndexOf('/')), (ObjectNode) JSON.readTree(body)));
+                    case "PUT" -> {
+                        if (fails(path)) {
+                            respond(exchange, 500, status("InternalError", 500));
+                        } else {
+                            respond(exchange, 200,
+                                store(path.substring(0, path.lastIndexOf('/')), (ObjectNode) JSON.readTree(body)));
+                        }
+                    }
                     case "DELETE" -> respond(exchange, remove(path));
                     default -> respond(exchange, null);
                 }
@@ -243,7 +283,7 @@ public final class InMemoryKubernetesApi {
     }
 
     private void watch(HttpExchange exchange, String collection, String query) throws IOException {
-        long seen = 0;
+        long seen = -1;
         for (String parameter : query.split("&")) {
             if (parameter.startsWith("resourceVersion=") && !parameter.endsWith("=")) {
                 seen = Long.parseLong(parameter.substring(parameter.indexOf('=') + 1));
@@ -253,26 +293,46 @@ public final class InMemoryKubernetesApi {
         exchange.sendResponseHeaders(200, 0);
         OutputStream stream = exchange.getResponseBody();
         stream.flush();
+        opened(collection, 1);
         try {
-            while (true) {
-                for (Event event : eventsAfter(seen)) {
+            if (seen < 0) {
+                // without a version, a watch starts with the objects there are
+                ObjectNode current = list(collection);
+                seen = current.path("metadata").path("resourceVersion").asLong();
+                for (JsonNode object : current.path("items")) {
+                    write(stream, "ADDED", object);
+                }
+            }
+            long end = System.nanoTime() + WATCH_NANOS;
+            while (System.nanoTime() < end) {
+                for (Event event : eventsAfter(seen, end)) {
                     seen = event.version();
                     if (event.collection().equals(collection)) {
-                        ObjectNode json = JSON.createObjectNode().put("type", event.type());
-                        json.set("object", event.object());
-                        stream.write((json + "\n").getBytes(StandardCharsets.UTF_8));
-                        stream.flush();
+                        write(stream, event.type(), event.object());
                     }
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } finally {
+            opened(collection, -1);
         }
     }
 
-    private synchronized List<Event> eventsAfter(long seen) throws InterruptedException {
-        while (version <= seen) {
-            wait();
+    private synchronized void opened(String collection, int change) {
+        watches.merge(collection, change, Integer::sum);
+    }
+
+    private static void write(OutputStream stream, String type, JsonNode object) throws IOException {
+        ObjectNode json = JSON.createObjectNode().put("type", type);
+        json.set("object", object);
+        stream.write((json + "\n").getBytes(StandardCharsets.UTF_8));
+        stream.flush();
+    }
+
+    private synchronized List<Event> eventsAfter(long seen, long end) throws InterruptedException {
+        while (version <= seen && System.nanoTime() < end) {
+            TimeUnit.NANOSECONDS.timedWait(this, end - System.nanoTime());
         }
         return events.stream().filter(event -> event.version() > seen).toList();
     }
@@ -302,13 +362,17 @@ public final class InMemoryKubernetesApi {
         if (object != null) {
             respond(exchange, 200, object);
         } else {
-            respond(exchange, 404, JSON.createObjectNode()
-                .put("kind", "Status")
-                .put("apiVersion", "v1")
-                .put("status", "Failure")
-                .put("reason", "NotFound")
-                .put("code", 404));
+            respond(exchange, 404, status("NotFound", 404));
         }
+    }
+
+    private static ObjectNode status(String reason, int code) {
+        return JSON.createObjectNode()
+            .put("kind", "Status")
+            .put("apiVersion", "v1")
+            .put("status", "Failure")
+            .put("reason", reason)
+            .put("code", code);
     }
 
     private static void respond(HttpExchange exchange, int status, JsonNode json) throws IOException {

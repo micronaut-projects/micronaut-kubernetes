@@ -14,14 +14,18 @@ export class InformerTest {
 
     private async followsEvents(resource: string, name: string, logger: string, what: string): Promise<void> {
         const log = new LoggedMessages(logger);
-        const collection = `/api/v1/namespaces/default/${resource}`;
-        const object = JSON.stringify({ metadata: { name } });
-        InMemoryKubernetesApi.put(collection, object);
-        await eventually(() => log.messages().contains(`${name} ${what} added!`));
-        InMemoryKubernetesApi.put(collection, object);
-        await eventually(() => log.messages().contains(`${name} ${what} updated!`));
-        InMemoryKubernetesApi.delete(`${collection}/${name}`);
-        await eventually(() => log.messages().contains(`${name} ${what} deleted!`));
+        try {
+            const collection = `/api/v1/namespaces/default/${resource}`;
+            const object = JSON.stringify({ metadata: { name } });
+            InMemoryKubernetesApi.put(collection, object);
+            await eventually(() => log.messages().contains(`${name} ${what} added!`));
+            InMemoryKubernetesApi.put(collection, object);
+            await eventually(() => log.messages().contains(`${name} ${what} updated!`));
+            InMemoryKubernetesApi.delete(`${collection}/${name}`);
+            await eventually(() => log.messages().contains(`${name} ${what} deleted!`));
+        } finally {
+            log.close();
+        }
     }
 
     @Test
@@ -37,12 +41,16 @@ export class InformerTest {
     @Test
     async theControllerReadsTheCache(): Promise<void> {
         const log = new LoggedMessages("micronaut.client.configmap.ConfigMapInformer");
-        InMemoryKubernetesApi.put("/api/v1/namespaces/default/configmaps", JSON.stringify({ metadata: { name: "cached" }, data: { key: "value" } }));
-        await eventually(() => log.messages().contains("cached config map added!"));
+        try {
+            InMemoryKubernetesApi.put("/api/v1/namespaces/default/configmaps", JSON.stringify({ metadata: { name: "cached" }, data: { key: "value" } }));
+            await eventually(() => log.messages().contains("cached config map added!"));
 
-        const all = JSON.parse((await this.client.retrieve("/config-maps"))!);
-        Assertions.assertTrue(all.some((configMap: any) => configMap.metadata.name === "cached"));
-        const one = JSON.parse((await this.client.retrieve("/config-maps/cached"))!);
-        Assertions.assertEquals("value", one.data.key);
+            const all = JSON.parse((await this.client.retrieve("/config-maps"))!);
+            Assertions.assertTrue(all.some((configMap: any) => configMap.metadata.name === "cached"));
+            const one = JSON.parse((await this.client.retrieve("/config-maps/cached"))!);
+            Assertions.assertEquals("value", one.data.key);
+        } finally {
+            log.close();
+        }
     }
 }

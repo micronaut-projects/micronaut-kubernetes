@@ -6,6 +6,8 @@ import { Inject } from "java:jakarta.inject";
 import { Assertions, Test } from "java:org.junit.jupiter.api";
 import { eventually } from "./eventually";
 
+const SECRETS = "/api/v1/namespaces/default/secrets";
+
 @MicronautTest
 export class SecretControllerTest {
 
@@ -14,12 +16,21 @@ export class SecretControllerTest {
     @Test
     async itLogsTheEventsOfTheSecrets(): Promise<void> {
         const log = new LoggedMessages("micronaut.client.SecretController");
-        await this.client.exchange("/secrets/default");
+        try {
+            await this.client.exchange("/secrets/default");
+            await eventually(() => InMemoryKubernetesApi.watches(SECRETS) === 1);
+            // the namespace is watched already
+            await this.client.exchange("/secrets/default");
 
-        InMemoryKubernetesApi.put("/api/v1/namespaces/default/secrets", JSON.stringify({ metadata: { name: "watched" }, data: { key: "dmFsdWU=" } }));
-        await eventually(() => log.messages().contains("ADDED watched"));
+            InMemoryKubernetesApi.put(SECRETS, JSON.stringify({ metadata: { name: "watched" }, data: { key: "dmFsdWU=" } }));
+            await eventually(() => log.messages().contains("ADDED watched"));
 
-        InMemoryKubernetesApi.delete("/api/v1/namespaces/default/secrets/watched");
-        await eventually(() => log.messages().contains("DELETED watched"));
+            InMemoryKubernetesApi.delete(`${SECRETS}/watched`);
+            await eventually(() => log.messages().contains("DELETED watched"));
+            Assertions.assertEquals(1, InMemoryKubernetesApi.watches(SECRETS));
+            Assertions.assertEquals(1, InMemoryKubernetesApi.requests(SECRETS));
+        } finally {
+            log.close();
+        }
     }
 }

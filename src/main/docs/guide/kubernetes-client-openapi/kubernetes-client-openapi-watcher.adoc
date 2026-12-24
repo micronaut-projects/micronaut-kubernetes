@@ -9,7 +9,7 @@ Then you can simply use Micronaut injection to get configured apis object from p
 snippet::micronaut.client.SecretController[project-base="examples/example-kubernetes-client-openapi-watcher", source="main"]
 
 [.lang-typescript]
-NOTE: `for await` subscribes to the `Publisher` and handles one event after the other. The controller does not wait for the end of the stream, so it calls the `async` method without `await` and handles its failure with `catch`.
+NOTE: `for await` subscribes to the `Publisher` and handles one event after the other. The controller does not wait for the end of the stream, so it calls the `async` method without `await` and handles its failure with `catch`. `@OneObject` gives all event loops the same set of namespaces, so each namespace is watched once.
 
 [IMPORTANT]
 The streaming will work only if the `watch` parameter is set to `true`.

@@ -26,16 +26,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Keeps what a logger writes, such as the console of a TypeScript module.
  */
-public final class LoggedMessages extends AppenderBase<ILoggingEvent> {
+public final class LoggedMessages extends AppenderBase<ILoggingEvent> implements AutoCloseable {
 
     private final List<String> messages = new CopyOnWriteArrayList<>();
+    private final Logger logger;
 
     /**
      * @param loggerName The name of the logger
      */
     public LoggedMessages(String loggerName) {
+        logger = (Logger) LoggerFactory.getLogger(loggerName);
         start();
-        ((Logger) LoggerFactory.getLogger(loggerName)).addAppender(this);
+        logger.addAppender(this);
     }
 
     @Override
@@ -48,5 +50,14 @@ public final class LoggedMessages extends AppenderBase<ILoggingEvent> {
      */
     public List<String> messages() {
         return messages;
+    }
+
+    /**
+     * Takes no more messages.
+     */
+    @Override
+    public void close() {
+        logger.detachAppender(this);
+        stop();
     }
 }

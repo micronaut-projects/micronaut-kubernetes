@@ -18,9 +18,21 @@ export class ConfigMapReconcilerTest {
     }
 
     @Test
+    async itTriesAgainAfterAFailedUpdate(): Promise<void> {
+        InMemoryKubernetesApi.failNextUpdate(`${CONFIG_MAPS}/retried`);
+        InMemoryKubernetesApi.put(CONFIG_MAPS, JSON.stringify({ metadata: { name: "retried" } }));
+        await eventually(() => JSON.parse(InMemoryKubernetesApi.get(`${CONFIG_MAPS}/retried`)!).metadata.annotations?.["io.micronaut.operator"] === "processed");
+        Assertions.assertEquals(2, InMemoryKubernetesApi.requests(`${CONFIG_MAPS}/retried`));
+    }
+
+    @Test
     async theCreatedControllerReconcilesSecrets(): Promise<void> {
         const log = new LoggedMessages("micronaut.operator.SecretOperator");
-        InMemoryKubernetesApi.put(SECRETS, JSON.stringify({ metadata: { name: "reconciled" } }));
-        await eventually(() => [...log.messages()].some(message => message.startsWith("Reconciling secret") && message.includes("reconciled")));
+        try {
+            InMemoryKubernetesApi.put(SECRETS, JSON.stringify({ metadata: { name: "reconciled" } }));
+            await eventually(() => [...log.messages()].some(message => message.startsWith("Reconciling secret") && message.includes("reconciled")));
+        } finally {
+            log.close();
+        }
     }
 }
