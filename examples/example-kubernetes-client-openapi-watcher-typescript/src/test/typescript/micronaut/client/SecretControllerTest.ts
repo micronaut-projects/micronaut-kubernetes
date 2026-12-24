@@ -1,0 +1,25 @@
+import { HttpClient } from "java:io.micronaut.http.client";
+import { Client } from "java:io.micronaut.http.client.annotation";
+import { InMemoryKubernetesApi, LoggedMessages } from "java:io.micronaut.kubernetes.typescript.test";
+import { MicronautTest } from "java:io.micronaut.test.extensions.junit5.annotation";
+import { Inject } from "java:jakarta.inject";
+import { Assertions, Test } from "java:org.junit.jupiter.api";
+import { eventually } from "./eventually";
+
+@MicronautTest
+export class SecretControllerTest {
+
+    @Inject @Client("/") private readonly client!: HttpClient;
+
+    @Test
+    async itLogsTheEventsOfTheSecrets(): Promise<void> {
+        const log = new LoggedMessages("micronaut.client.SecretController");
+        await this.client.exchange("/secrets/default");
+
+        InMemoryKubernetesApi.put("/api/v1/namespaces/default/secrets", JSON.stringify({ metadata: { name: "watched" }, data: { key: "dmFsdWU=" } }));
+        await eventually(() => log.messages().contains("ADDED watched"));
+
+        InMemoryKubernetesApi.delete("/api/v1/namespaces/default/secrets/watched");
+        await eventually(() => log.messages().contains("DELETED watched"));
+    }
+}

@@ -16,6 +16,9 @@ snippet::micronaut.client.secret.SecretResourceEventHandler[project-base="exampl
 <1> The ann:kubernetes.client.openapi.informer.handler.Informer[] annotation defines the Kubernetes resource type and namespace
 <2> The api:kubernetes.client.openapi.informer.handler.ResourceEventHandler[] interface declares method handlers for added, updated and deleted resource
 
+[.lang-typescript]
+NOTE: The informer calls the methods of a TypeScript handler from its own thread and does not wait for a `Promise`, so they are not `async`. Each event loop has an object of its own for a bean. If the handler keeps something in a field that a later call reads, annotate the class with `@OneObject` from `java:io.micronaut.context.typescript`.
+
 To create an Informer for non-namespaced resource like `V1ClusterRole`, configure the `@Informer` with namespace set to `Informer.ALL_NAMESPACES`.
 
 The ann:kubernetes.client.openapi.informer.handler.Informer[] annotation provides several configuration options:
@@ -52,6 +55,9 @@ Use the bean api:kubernetes.client.openapi.informer.SharedIndexInformerFactory[]
 
 snippet::micronaut.client.configmap.ConfigMapInformer[project-base="examples/example-kubernetes-client-openapi-informer", source="main", tags="class"]
 
+[.lang-typescript]
+NOTE: `@OneObject` makes sure that the informer is created once. Without it, each event loop has an object of its own for the bean, and creates the informer again.
+
 By using the api:kubernetes.client.openapi.informer.SharedIndexInformerFactory[] bean you can also get an existing informer:
 
 snippet::micronaut.client.configmap.ConfigMapController[project-base="examples/example-kubernetes-client-openapi-informer", source="main", tags="get"]
@@ -69,21 +75,24 @@ snippet::micronaut.client.configmap.ConfigMapController[project-base="examples/e
 
 To create an Informer for a kubernetes custom resource you need:
 
+[.lang-typescript]
+NOTE: The two classes and the two interfaces below cannot be written in TypeScript yet, because the types they need are marked as internal. Write them in Java.
+
 * class which implements api:kubernetes.client.openapi.common.KubernetesObject[] interface:
 
-snippet::io.micronaut.docs.openapi.informer.example1.CustomObject[tags="get"]
+snippet::io.micronaut.docs.openapi.informer.example1.CustomObject[tags="get", languages="java,kotlin,groovy,python"]
 
 * class which implements api:kubernetes.client.openapi.common.KubernetesListObject[] interface:
 
-snippet::io.micronaut.docs.openapi.informer.example1.CustomObjectList[tags="get"]
+snippet::io.micronaut.docs.openapi.informer.example1.CustomObjectList[tags="get", languages="java,kotlin,groovy,python"]
 
 * non-blocking operations interface for the custom resource
 
-snippet::io.micronaut.docs.openapi.informer.example1.CustomObjectApiReactor[tags="get"]
+snippet::io.micronaut.docs.openapi.informer.example1.CustomObjectApiReactor[tags="get", languages="java,kotlin,groovy,python"]
 
 * watcher interface for the custom resource
 
-snippet::io.micronaut.docs.openapi.informer.example1.CustomObjectApiWatcher[tags="get"]
+snippet::io.micronaut.docs.openapi.informer.example1.CustomObjectApiWatcher[tags="get", languages="java,kotlin,groovy,python"]
 
 In the OpenApi Spec of the official Java client library, names of list types are usually equal to names of list item types plus `List` suffix.
 For example: `V1SecretList` = `V1Secret` + `List`, `V1ConfigMapList` = `V1ConfigMap` + `List`, etc. If that is not case for your classes which
