@@ -20,7 +20,7 @@ micronaut-serde = "3.2.6"
 micronaut-validation = "5.2.1"
 micronaut-openapi = "7.3.1"
 micronaut-micrometer = "6.1.2"
-micronaut-scala = "1.0.0-M3"
+micronaut-scala = "1.0.0-M4"
 # The compiler plugin of Micronaut Scala is published once per Scala version, so this must be a version it supports
 scala = "3.9.0"
 

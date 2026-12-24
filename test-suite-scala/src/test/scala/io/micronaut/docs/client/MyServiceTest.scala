@@ -8,11 +8,13 @@ import org.junit.jupiter.api.Test
 /** The clients are injected; calling them needs a cluster. */
 @MicronautTest
 class MyServiceTest @Inject() (
+  service: MyService,
   reactorService: reactor.MyService,
   rxService: rxjava3.MyService
 ):
 
   @Test
   def testTheClientsAreInjected(): Unit =
+    assertNotNull(service)
     assertNotNull(reactorService)
     assertNotNull(rxService)

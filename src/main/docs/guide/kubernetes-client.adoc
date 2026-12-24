@@ -8,11 +8,6 @@ dependency:io.micronaut.kubernetes:micronaut-kubernetes-client[]
 
 Then you can simply use Micronaut injection to get configured apis object from package `io.kubernetes.client.openapi.apis` :
 
-[.multi-language-text.lang-scala]
---
-NOTE: This example has no Scala version yet, because Micronaut Scala 1.0.0-M3 cannot compile a class that injects `CoreV1Api`.
---
-
 snippet::io.micronaut.docs.client.MyService[tags="class"]
 
 ## Authentication
@@ -65,10 +60,5 @@ snippet::io.micronaut.docs.client.reactor.MyService[tags="class"]
 
 ## Advanced Configuration
 For advanced configuration options of `ApiClient` that are not suitable to provide via `application.yml`, you can declare a BeanCreatedEventListener bean that listens for `ApiClient` bean creation, and apply any further customisation to `OkHttpClient` there:
-
-[.multi-language-text.lang-scala]
---
-NOTE: This example has no Scala version yet, because Micronaut Scala 1.0.0-M3 cannot compile a class that refers to `ApiClient`.
---
 
 snippet::io.micronaut.docs.client.ApiClientListener[tags="listener"]
