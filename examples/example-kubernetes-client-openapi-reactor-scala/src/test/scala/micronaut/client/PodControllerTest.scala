@@ -1,0 +1,36 @@
+package micronaut.client
+
+import io.micronaut.http.client.HttpClient
+import io.micronaut.http.client.annotation.Client
+import io.micronaut.kubernetes.client.openapi.model.{V1ObjectMeta, V1Pod, V1PodList, V1PodStatus}
+import io.micronaut.kubernetes.client.openapi.reactor.api.CoreV1ApiReactor
+import io.micronaut.test.annotation.MockBean
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Inject
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.{mock, when}
+import reactor.core.publisher.Mono
+
+import java.util
+
+@MicronautTest
+class PodControllerTest @Inject() (@Client("/") httpClient: HttpClient):
+
+  @MockBean(classOf[CoreV1ApiReactor])
+  def coreV1ApiReactor(): CoreV1ApiReactor =
+    val running = V1Pod().metadata(V1ObjectMeta().name("first")).status(V1PodStatus().phase("Running"))
+    val withoutStatus = V1Pod().metadata(V1ObjectMeta().name("second"))
+    val api = mock(classOf[CoreV1ApiReactor])
+    when(api.readNamespacedPod("first", "default", null)).thenReturn(Mono.just(running))
+    when(api.listNamespacedPod("default", null, null, null, null, null, null, null, null, null, null, null, null))
+      .thenReturn(Mono.just(V1PodList(util.List.of(running, withoutStatus))))
+    api
+
+  @Test
+  def testThePhaseOfAPod(): Unit =
+    assertEquals("Running", httpClient.toBlocking.retrieve("/pods/default/first"))
+
+  @Test
+  def testThePhasesOfThePodsWithAStatus(): Unit =
+    assertEquals("""{"first":"Running"}""", httpClient.toBlocking.retrieve("/pods/default"))

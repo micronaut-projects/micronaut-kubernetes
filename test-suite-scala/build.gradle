@@ -1,0 +1,17 @@
+plugins {
+    id 'io.micronaut.build.internal.kubernetes-test-suite'
+    id 'io.micronaut.build.internal.kubernetes-scala'
+}
+
+dependencies {
+    // The compiler plugin loads type element visitors from the compile classpath. This one needs its runtime
+    // dependencies there.
+    testCompileOnly(mnSerde.micronaut.serde.processor) {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        }
+    }
+    testImplementation(libs.scala3.library)
+    testImplementation(mnTest.mockito.core)
+    testRuntimeOnly(libs.micronaut.runtime.scala)
+}

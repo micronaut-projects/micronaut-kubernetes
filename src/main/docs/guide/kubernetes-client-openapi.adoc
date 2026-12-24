@@ -22,6 +22,11 @@ dependency:io.micronaut.kubernetes:micronaut-kubernetes-client-openapi[]
 
 Then you can simply use Micronaut injection to get configured apis object from package `io.micronaut.kubernetes.client.openapi.api`:
 
+[.multi-language-text.lang-scala]
+--
+NOTE: This example has no Scala version yet, because Micronaut Scala 1.0.0-M3 cannot compile a class that injects `CoreV1Api`.
+--
+
 snippet::micronaut.client.PodController[project-base="examples/example-kubernetes-client-openapi", source="main"]
 
 ### Reactive Client
