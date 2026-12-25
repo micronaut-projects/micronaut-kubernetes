@@ -5,7 +5,9 @@ plugins {
 if (System.getenv("SONAR_TOKEN") != null) {
     sonarqube {
         properties {
-            property "sonar.exclusions", "**/examples/**, **/kubernetes/typescript/test/**"
+            property "sonar.exclusions", "**/examples/**"
+            // only the TypeScript tests use it, and Sonar gets no coverage from those
+            property "sonar.coverage.exclusions", "**/kubernetes/typescript/test/**"
         }
     }
 }

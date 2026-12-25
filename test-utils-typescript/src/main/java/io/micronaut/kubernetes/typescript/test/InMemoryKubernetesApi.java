@@ -87,7 +87,9 @@ public final class InMemoryKubernetesApi {
             }));
             server.createContext("/", this::handle);
             server.start();
-            kubeConfig = Files.createTempFile("kube-config", ".yml");
+            // Gradle runs the tests in the directory of the project
+            Path directory = Files.createDirectories(Path.of("build", "tmp").toAbsolutePath());
+            kubeConfig = Files.createTempFile(directory, "kube-config", ".yml");
             kubeConfig.toFile().deleteOnExit();
             Files.writeString(kubeConfig, """
                 apiVersion: v1
