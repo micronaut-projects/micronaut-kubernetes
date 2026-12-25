@@ -16,7 +16,6 @@
 package io.micronaut.kubernetes.client.openapi.watcher.annotation;
 
 import io.micronaut.context.annotation.Executable;
-import io.micronaut.core.annotation.Internal;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -25,9 +24,14 @@ import java.lang.annotation.Target;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 /**
- * Internal annotation used for finding kubernetes client api watcher beans.
+ * Marks a declarative HTTP client as a Kubernetes API client that watches resources.
+ *
+ * <p>The clients of the built-in resources have this annotation. Add it to the client of a custom resource, so that an
+ * informer finds the method that watches the resource. For a resource class {@code MyResource}, that method returns
+ * {@code Flux<WatchEvent<MyResource>>}: the type argument of the
+ * {@link io.micronaut.kubernetes.client.openapi.watcher.WatchEvent} tells which resource it watches. If the method has a
+ * {@code namespace} parameter, it is used for informers of a namespace, otherwise for informers of all namespaces.</p>
  */
-@Internal
 @Executable(processOnStartup = true)
 @Retention(RUNTIME)
 @Target(ElementType.TYPE)

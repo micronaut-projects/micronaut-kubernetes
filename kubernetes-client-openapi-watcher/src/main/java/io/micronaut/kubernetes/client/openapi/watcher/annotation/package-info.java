@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /**
- * Internal annotations for Kubernetes OpenAPI watcher support.
+ * Annotations for the clients of the Kubernetes API that watch resources.
  */
 @NullMarked
 package io.micronaut.kubernetes.client.openapi.watcher.annotation;

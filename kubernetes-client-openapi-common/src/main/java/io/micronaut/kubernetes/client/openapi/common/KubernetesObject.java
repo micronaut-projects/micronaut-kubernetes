@@ -15,19 +15,17 @@
  */
 package io.micronaut.kubernetes.client.openapi.common;
 
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.kubernetes.client.openapi.model.V1ObjectMeta;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Common accessors for kubernetes object.
+ * Common accessors for kubernetes object. A class that models a custom resource implements this interface.
  *
  * <p>
  * The code has been copied from the official client and modified:
  * <a href="https://github.com/kubernetes-client/java/blob/v21.0.2/kubernetes/src/main/java/io/kubernetes/client/common/KubernetesObject.java">KubernetesObject</a>
  * </p>
  */
-@Internal
 public interface KubernetesObject extends KubernetesType {
 
     /**
