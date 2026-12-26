@@ -43,6 +43,18 @@ class ConfigMapReconcilerTest:
     verify(api, times(1)).replaceNamespacedConfigMap("my-config", "default", current, null, null, null, null)
 
   @Test
+  def testReconcileKeepsAnAnnotationThatIsNotInTheCacheYet(): Unit =
+    val current = newConfigMap()
+    current.getMetadata.setAnnotations(java.util.HashMap(java.util.Map.of("io.micronaut.operator", "other")))
+    when(api.readNamespacedConfigMap("my-config", "default", null)).thenReturn(current)
+
+    assertFalse(reconciler.reconcile(Request("my-config", "default"), listerOf(newConfigMap())).requeue)
+
+    assertEquals("other", current.getMetadata.getAnnotations.get("io.micronaut.operator"))
+    verify(api).readNamespacedConfigMap("my-config", "default", null)
+    verifyNoMoreInteractions(api)
+
+  @Test
   def testReconcileIgnoresADeletedConfigMap(): Unit =
     assertFalse(reconciler.reconcile(Request("deleted", "default"), listerOf(newConfigMap())).requeue)
     verifyNoMoreInteractions(api)

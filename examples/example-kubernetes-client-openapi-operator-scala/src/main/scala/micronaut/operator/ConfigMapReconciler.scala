@@ -50,17 +50,21 @@ class ConfigMapReconciler
   private def markProcessed(configMap: V1ConfigMap): Boolean =
     val name = configMap.getMetadata.getName
     val namespace = configMap.getMetadata.getNamespace
-    val annotations = configMap.getMetadata.getAnnotations
-    if annotations != null && annotations.containsKey("io.micronaut.operator") then true
+    if isProcessed(configMap) then true
     else
       try
         // The informer caches the config map of the lister, so change a copy from the API instead
         val current = coreV1Api.readNamespacedConfigMap(name, namespace, null)
-        if current.getMetadata.getAnnotations == null then current.getMetadata.setAnnotations(java.util.HashMap())
-        current.getMetadata.getAnnotations.put("io.micronaut.operator", "processed")
-        coreV1Api.replaceNamespacedConfigMap(name, namespace, current, null, null, null, null)
+        if !isProcessed(current) then
+          if current.getMetadata.getAnnotations == null then current.getMetadata.setAnnotations(java.util.HashMap())
+          current.getMetadata.getAnnotations.put("io.micronaut.operator", "processed")
+          coreV1Api.replaceNamespacedConfigMap(name, namespace, current, null, null, null, null)
         true
       catch
         case NonFatal(e) =>
           log.error("Failed to update config map", e)
           false
+
+  private def isProcessed(configMap: V1ConfigMap): Boolean =
+    val annotations = configMap.getMetadata.getAnnotations
+    annotations != null && annotations.containsKey("io.micronaut.operator")
