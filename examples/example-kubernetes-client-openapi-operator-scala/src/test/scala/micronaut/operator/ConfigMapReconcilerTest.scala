@@ -6,8 +6,9 @@ import io.micronaut.kubernetes.client.openapi.informer.{SharedIndexInformer, Sha
 import io.micronaut.kubernetes.client.openapi.model.{V1ConfigMap, V1ObjectMeta}
 import io.micronaut.kubernetes.client.openapi.operator.OperatorResourceLister
 import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.Request
-import org.junit.jupiter.api.Assertions.{assertEquals, assertFalse, assertTrue}
+import org.junit.jupiter.api.Assertions.{assertEquals, assertFalse, assertNull, assertTrue}
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.{any, isNull, eq as eqTo}
 import org.mockito.Mockito.{mock, times, verify, verifyNoMoreInteractions, when}
 
 class ConfigMapReconcilerTest:
@@ -29,14 +30,17 @@ class ConfigMapReconcilerTest:
 
   @Test
   def testReconcileUpdatesTheConfigMapOnce(): Unit =
-    val configMap = newConfigMap()
-    val lister = listerOf(configMap)
+    val cached = newConfigMap()
+    val current = newConfigMap()
+    when(api.readNamespacedConfigMap("my-config", "default", null)).thenReturn(current)
 
-    assertFalse(reconciler.reconcile(Request("my-config", "default"), lister).requeue)
-    assertFalse(reconciler.reconcile(Request("my-config", "default"), lister).requeue)
+    assertFalse(reconciler.reconcile(Request("my-config", "default"), listerOf(cached)).requeue)
+    assertEquals("processed", current.getMetadata.getAnnotations.get("io.micronaut.operator"))
+    assertNull(cached.getMetadata.getAnnotations, "the cached config map is not changed")
 
-    assertEquals("processed", configMap.getMetadata.getAnnotations.get("io.micronaut.operator"))
-    verify(api, times(1)).replaceNamespacedConfigMap("my-config", "default", configMap, null, null, null, null)
+    // The informer has received the update
+    assertFalse(reconciler.reconcile(Request("my-config", "default"), listerOf(current)).requeue)
+    verify(api, times(1)).replaceNamespacedConfigMap("my-config", "default", current, null, null, null, null)
 
   @Test
   def testReconcileIgnoresADeletedConfigMap(): Unit =
@@ -45,8 +49,14 @@ class ConfigMapReconcilerTest:
 
   @Test
   def testReconcileIsRepeatedWhenTheUpdateFails(): Unit =
-    val configMap = newConfigMap()
-    when(api.replaceNamespacedConfigMap("my-config", "default", configMap, null, null, null, null))
+    val lister = listerOf(newConfigMap())
+    val updated = newConfigMap()
+    when(api.readNamespacedConfigMap("my-config", "default", null)).thenAnswer(_ => newConfigMap())
+    when(api.replaceNamespacedConfigMap(eqTo("my-config"), eqTo("default"), any(), isNull(), isNull(), isNull(), isNull()))
       .thenThrow(IllegalStateException("conflict"))
+      .thenReturn(updated)
 
-    assertTrue(reconciler.reconcile(Request("my-config", "default"), listerOf(configMap)).requeue)
+    assertTrue(reconciler.reconcile(Request("my-config", "default"), lister).requeue)
+    assertFalse(reconciler.reconcile(Request("my-config", "default"), lister).requeue)
+    verify(api, times(2))
+      .replaceNamespacedConfigMap(eqTo("my-config"), eqTo("default"), any(), isNull(), isNull(), isNull(), isNull())

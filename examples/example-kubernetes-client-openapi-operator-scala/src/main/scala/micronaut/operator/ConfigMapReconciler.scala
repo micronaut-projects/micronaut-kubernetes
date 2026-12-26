@@ -48,12 +48,17 @@ class ConfigMapReconciler
 
   /** Adds an annotation to a config map that does not have it yet, and returns whether that succeeded. */
   private def markProcessed(configMap: V1ConfigMap): Boolean =
-    val metadata = configMap.getMetadata
-    if metadata.getAnnotations == null then metadata.setAnnotations(java.util.HashMap())
-    if metadata.getAnnotations.putIfAbsent("io.micronaut.operator", "processed") != null then true
+    val name = configMap.getMetadata.getName
+    val namespace = configMap.getMetadata.getNamespace
+    val annotations = configMap.getMetadata.getAnnotations
+    if annotations != null && annotations.containsKey("io.micronaut.operator") then true
     else
       try
-        coreV1Api.replaceNamespacedConfigMap(metadata.getName, metadata.getNamespace, configMap, null, null, null, null)
+        // The informer caches the config map of the lister, so change a copy from the API instead
+        val current = coreV1Api.readNamespacedConfigMap(name, namespace, null)
+        if current.getMetadata.getAnnotations == null then current.getMetadata.setAnnotations(java.util.HashMap())
+        current.getMetadata.getAnnotations.put("io.micronaut.operator", "processed")
+        coreV1Api.replaceNamespacedConfigMap(name, namespace, current, null, null, null, null)
         true
       catch
         case NonFatal(e) =>
