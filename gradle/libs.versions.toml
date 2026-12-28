@@ -12,7 +12,7 @@ io-kubernetes-client-java = '27.0.1'
 netty-incubator-codec-http3 = '0.0.30.Final'
 testcontainers-k3s = '1.21.4'
 bucket4j = '8.10.1'
-awaitility = '4.3.0'
+awaitility = '4.4.1'
 
 micronaut-discovery = "5.2.0"
 micronaut-reactor = "4.3.0"
