@@ -17,7 +17,8 @@ class PodController(coreV1Api: CoreV1Api):
 
   @Get("/{namespace}/{name}")
   def getPod(@NotNull namespace: String, @NotNull name: String): Optional[String] =
-    phase(coreV1Api.readNamespacedPod(name, namespace, null)).toJava
+    // The client returns null for a pod that does not exist
+    Option(coreV1Api.readNamespacedPod(name, namespace, null)).flatMap(phase).toJava
 
   @Get("/{namespace}")
   def getPods(@NotNull namespace: String): Map[String, String] =

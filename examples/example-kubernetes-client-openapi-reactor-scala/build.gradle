@@ -10,7 +10,7 @@ micronaut {
 
 dependencies {
     implementation(projects.micronautKubernetesClientOpenapiReactor)
-    testImplementation(mn.micronaut.http.client)
+    implementation(mn.micronaut.http.client)
 }
 
 application {
