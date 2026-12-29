@@ -1,6 +1,6 @@
 [versions]
-micronaut-platform = "5.2.6"
-micronaut = "5.3.2"
+micronaut-platform = "5.2.11"
+micronaut = "5.3.3"
 micronaut-gradle-plugin = "5.1.0"
 
 graal-svm = "25.0.5"
@@ -12,14 +12,14 @@ io-kubernetes-client-java = '27.0.1'
 netty-incubator-codec-http3 = '0.0.30.Final'
 testcontainers-k3s = '1.21.4'
 bucket4j = '8.10.1'
-awaitility = '4.3.0'
+awaitility = '4.4.1'
 
-micronaut-discovery = "5.2.0"
+micronaut-discovery = "5.3.0"
 micronaut-reactor = "4.3.0"
 micronaut-serde = "3.2.6"
 micronaut-validation = "5.2.1"
-micronaut-openapi = "7.3.1"
-micronaut-micrometer = "6.1.2"
+micronaut-openapi = "7.3.3"
+micronaut-micrometer = "6.2.0"
 micronaut-scala = "1.0.0-M4"
 # The compiler plugin of Micronaut Scala is published once per Scala version, so this must be a version it supports
 scala = "3.9.0"
