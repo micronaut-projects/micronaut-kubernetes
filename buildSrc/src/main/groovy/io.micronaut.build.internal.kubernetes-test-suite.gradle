@@ -1,7 +1,7 @@
 /*
  * Convention for the documentation test suites (test-suite, test-suite-groovy, test-suite-kotlin,
- * test-suite-python). The user guide `snippet::` macros without a project attribute resolve their
- * sources in these projects, so every example is compiled in all four languages.
+ * test-suite-python, test-suite-scala). The user guide `snippet::` macros without a project attribute
+ * resolve their sources in these projects, so every example is compiled in the languages it is shown in.
  */
 plugins {
     id "io.micronaut.build.internal.common"
