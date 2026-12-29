@@ -476,6 +476,18 @@ class MyService {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.openapi.apis.CoreV1Api
+import jakarta.inject.Singleton
+
+@Singleton
+class MyService(coreV1Api: CoreV1Api):
+
+  def myMethod(namespace: String): Unit =
+    val v1PodList = coreV1Api.listNamespacedPod(namespace).execute()</code></pre>
+</div>
+</div>
 <div class="sect1">
 <h2 id="_authentication">Authentication</h2>
 <div class="sectionbody">
@@ -656,6 +668,20 @@ class MyService {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.openapi.models.V1PodList
+import io.micronaut.kubernetes.client.rxjava3.CoreV1ApiRxClient
+import io.reactivex.rxjava3.core.Single
+import jakarta.inject.Singleton
+
+@Singleton
+class MyService(coreV1ApiRxClient: CoreV1ApiRxClient):
+
+  def myMethod(namespace: String): Single[V1PodList] =
+    coreV1ApiRxClient.listNamespacedPod(namespace).execute()</code></pre>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_reactor_reactive_support">Reactor Reactive Support</h3>
@@ -768,6 +794,20 @@ class MyService {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.openapi.models.V1PodList
+import io.micronaut.kubernetes.client.reactor.CoreV1ApiReactorClient
+import jakarta.inject.Singleton
+import reactor.core.publisher.Mono
+
+@Singleton
+class MyService(coreV1ApiReactorClient: CoreV1ApiReactorClient):
+
+  def myMethod(namespace: String): Mono[V1PodList] =
+    coreV1ApiReactorClient.listNamespacedPod(namespace).execute()</code></pre>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -839,6 +879,20 @@ class ApiClientListener implements BeanCreatedEventListener&lt;ApiClient&gt; {
         return apiClient
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Singleton
+class ApiClientListener extends BeanCreatedEventListener[ApiClient]:
+
+  override def onCreated(event: BeanCreatedEvent[ApiClient]): ApiClient =
+    val apiClient = event.getBean
+    val okHttpClient = apiClient.getHttpClient.newBuilder()
+      .readTimeout(5345, TimeUnit.MILLISECONDS)
+      .build()
+    apiClient.setHttpClient(okHttpClient)
+    apiClient</code></pre>
 </div>
 </div>
 </div>
@@ -3576,6 +3630,21 @@ class ConfigMapInformer implements ResourceEventHandler&lt;V1ConfigMap&gt; { // 
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Informer(apiType = classOf[V1ConfigMap], apiListType = classOf[V1ConfigMapList]) // <b class="conum">(1)</b>
+class ConfigMapInformer extends ResourceEventHandler[V1ConfigMap]: // <b class="conum">(2)</b>
+
+  override def onAdd(obj: V1ConfigMap): Unit = {
+  }
+
+  override def onUpdate(oldObj: V1ConfigMap, newObj: V1ConfigMap): Unit = {
+  }
+
+  override def onDelete(obj: V1ConfigMap, deletedFinalStateUnknown: Boolean): Unit = {
+  }</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -3724,6 +3793,20 @@ The concept of shared informer means that the <a href="https://javadoc.io/doc/io
         )</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">    val sharedIndexInformer = factory.sharedIndexInformerFor(
+      classOf[V1ConfigMap], // <b class="conum">(1)</b>
+      classOf[V1ConfigMapList], // <b class="conum">(2)</b>
+      "configmaps", // <b class="conum">(3)</b>
+      "", // <b class="conum">(4)</b>
+      "default", // <b class="conum">(5)</b>
+      null,
+      null,
+      true
+    )</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -3777,6 +3860,14 @@ The concept of shared informer means that the <a href="https://javadoc.io/doc/io
 <pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">        SharedIndexInformer&lt;V1ConfigMap&gt; sharedIndexInformer = factory.getExistingSharedIndexInformer(
                 "default", // <b class="conum">(1)</b>
                 V1ConfigMap) // <b class="conum">(2)</b></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">    val sharedIndexInformer = factory.getExistingSharedIndexInformer(
+      "default", // <b class="conum">(1)</b>
+      classOf[V1ConfigMap] // <b class="conum">(2)</b>
+    )</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -3890,6 +3981,17 @@ class SharedInformerCache {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Singleton
+class SharedInformerCache(sharedIndexInformerFactory: SharedIndexInformerFactory):
+
+  /** Get all config maps from informer from namespace. */
+  def getConfigMaps(namespace: String): Option[Seq[V1ConfigMap]] =
+    Option(sharedIndexInformerFactory.getExistingSharedIndexInformer(namespace, classOf[V1ConfigMap]))
+      .map(_.getIndexer.list().asScala.toSeq)</code></pre>
 </div>
 </div>
 </div>
@@ -4027,6 +4129,23 @@ class ConfigMapResourceReconciler implements ResourceReconciler&lt;V1ConfigMap&g
         return new Result(false) // <b class="conum">(6)</b>
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.extended.controller.reconciler.{Request, Result}
+import io.kubernetes.client.openapi.models.{V1ConfigMap, V1ConfigMapList}
+import io.micronaut.kubernetes.client.informer.Informer
+import io.micronaut.kubernetes.client.operator.{Operator, OperatorResourceLister, ResourceReconciler}
+import scala.jdk.OptionConverters.*
+
+@Operator(informer = new Informer(apiType = classOf[V1ConfigMap], apiListType = classOf[V1ConfigMapList])) // <b class="conum">(1)</b>
+class ConfigMapResourceReconciler extends ResourceReconciler[V1ConfigMap]: // <b class="conum">(2)</b>
+
+  override def reconcile(request: Request, lister: OperatorResourceLister[V1ConfigMap]): Result = // <b class="conum">(3)</b>
+    val resource = lister.get(request).toScala // <b class="conum">(4)</b>
+    // .. reconcile  <b class="conum">(5)</b>
+    Result(false) // <b class="conum">(6)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -4295,6 +4414,21 @@ class CustomLockIdentityProvider implements LockIdentityProvider {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.micronaut.context.annotation.Replaces
+import io.micronaut.kubernetes.client.operator.leaderelection.LockIdentityProvider
+import jakarta.inject.Singleton
+
+@Singleton
+@Replaces(classOf[LockIdentityProvider])
+class CustomLockIdentityProvider extends LockIdentityProvider:
+
+  override def getIdentity: String = {
+    // ...
+  }</code></pre>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_lock_resource_types">Lock resource types</h3>
@@ -4501,6 +4635,20 @@ class OnAddFilter implements Predicate&lt;V1ConfigMap&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.openapi.models.V1ConfigMap
+import jakarta.inject.Singleton
+
+import java.util.function.Predicate
+
+@Singleton
+class OnAddFilter extends Predicate[V1ConfigMap]:
+
+  override def test(configMap: V1ConfigMap): Boolean =
+    Option(configMap.getMetadata.getAnnotations).exists(_.containsKey("io.micronaut.operator"))</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>The <code>onUpdateFilter</code> bi-predicate processes modified resources. Create a bean that implements <code>java.util.function.BiPredicate</code> with the same Kubernetes resource type like the operator is. Example below illustrates such filter for the <code>V1ConfigMap</code> resource:</p>
 </div>
@@ -4582,6 +4730,20 @@ class OnUpdateFilter implements BiPredicate&lt;V1ConfigMap, V1ConfigMap&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.openapi.models.V1ConfigMap
+import jakarta.inject.Singleton
+
+import java.util.function.BiPredicate
+
+@Singleton
+class OnUpdateFilter extends BiPredicate[V1ConfigMap, V1ConfigMap]:
+
+  override def test(oldObj: V1ConfigMap, newObj: V1ConfigMap): Boolean =
+    Option(newObj.getMetadata.getAnnotations).exists(_.containsKey("io.micronaut.operator"))</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>The <code>onDeleteFilter</code> bi-predicate processes deleted resources. Create a bean that implements <code>java.util.function.BiPredicate</code> with the same Kubernetes resource type like the operator is and the <code>Boolean</code> as second type. Example below illustrates such filter for the <code>V1ConfigMap</code> resource:</p>
 </div>
@@ -4661,6 +4823,20 @@ class OnDeleteFilter implements BiPredicate&lt;V1ConfigMap, Boolean&gt; {
         return false
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.openapi.models.V1ConfigMap
+import jakarta.inject.Singleton
+
+import java.util.function.BiPredicate
+
+@Singleton
+class OnDeleteFilter extends BiPredicate[V1ConfigMap, java.lang.Boolean]:
+
+  override def test(configMap: V1ConfigMap, deletedFinalStateUnknown: java.lang.Boolean): Boolean =
+    Option(configMap.getMetadata.getAnnotations).exists(_.containsKey("io.micronaut.operator"))</code></pre>
 </div>
 </div>
 <div class="admonitionblock important">
@@ -4773,6 +4949,26 @@ class ConfigMapResourceReconcilerWithFilters implements ResourceReconciler&lt;V1
         return new Result(false)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import io.kubernetes.client.extended.controller.reconciler.{Request, Result}
+import io.kubernetes.client.openapi.models.{V1ConfigMap, V1ConfigMapList}
+import io.micronaut.kubernetes.client.informer.Informer
+import io.micronaut.kubernetes.client.operator.{Operator, OperatorResourceLister, ResourceReconciler}
+
+@Operator(
+  informer = new Informer(apiType = classOf[V1ConfigMap], apiListType = classOf[V1ConfigMapList]),
+  onAddFilter = classOf[OnAddFilter], // <b class="conum">(1)</b>
+  onUpdateFilter = classOf[OnUpdateFilter], // <b class="conum">(2)</b>
+  onDeleteFilter = classOf[OnDeleteFilter] // <b class="conum">(3)</b>
+)
+class ConfigMapResourceReconcilerWithFilters extends ResourceReconciler[V1ConfigMap]:
+
+  override def reconcile(request: Request, lister: OperatorResourceLister[V1ConfigMap]): Result =
+    // .. reconcile
+    Result(false)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -5024,6 +5220,42 @@ class PodController {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.client
+
+import io.micronaut.http.annotation.{Controller, Get}
+import io.micronaut.kubernetes.client.openapi.api.CoreV1Api
+import io.micronaut.kubernetes.client.openapi.model.V1Pod
+import io.micronaut.scheduling.TaskExecutors
+import io.micronaut.scheduling.annotation.ExecuteOn
+import jakarta.validation.constraints.NotNull
+
+import java.util.Optional
+import scala.jdk.CollectionConverters.*
+import scala.jdk.OptionConverters.*
+
+@Controller("/pods")
+@ExecuteOn(TaskExecutors.BLOCKING)
+class PodController(coreV1Api: CoreV1Api):
+
+  @Get("/{namespace}/{name}")
+  def getPod(@NotNull namespace: String, @NotNull name: String): Optional[String] =
+    // The client returns null for a pod that does not exist
+    Option(coreV1Api.readNamespacedPod(name, namespace, null)).flatMap(phase).toJava
+
+  @Get("/{namespace}")
+  def getPods(@NotNull namespace: String): Map[String, String] =
+    val v1PodList =
+      coreV1Api.listNamespacedPod(namespace, null, null, null, null, null, null, null, null, null, null, null, null)
+    v1PodList.getItems.asScala
+      .flatMap(pod =&gt; phase(pod).map(pod.getMetadata.getName -&gt; _))
+      .toMap
+
+  private def phase(pod: V1Pod): Option[String] =
+    Option(pod.getStatus).flatMap(status =&gt; Option(status.getPhase))</code></pre>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_reactive_client">Reactive Client</h3>
@@ -5200,6 +5432,47 @@ class PodController {
             }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.client
+
+import io.micronaut.http.HttpStatus
+import io.micronaut.http.annotation.{Controller, Get}
+import io.micronaut.http.client.exceptions.HttpClientResponseException
+import io.micronaut.kubernetes.client.openapi.model.V1Pod
+import io.micronaut.kubernetes.client.openapi.reactor.api.CoreV1ApiReactor
+import jakarta.validation.constraints.NotNull
+import reactor.core.publisher.Mono
+
+import scala.jdk.CollectionConverters.*
+
+@Controller("/pods")
+class PodController(coreV1ApiReactor: CoreV1ApiReactor):
+
+  @Get("/{namespace}/{name}")
+  def getPod(@NotNull namespace: String, @NotNull name: String): Mono[String] =
+    coreV1ApiReactor.readNamespacedPod(name, namespace, null)
+      .mapNotNull(phase(_).orNull)
+      .onErrorResume(isNotFound, _ =&gt; Mono.empty()) // the pod does not exist
+
+  @Get("/{namespace}")
+  def getPods(@NotNull namespace: String): Mono[Map[String, String]] =
+    coreV1ApiReactor
+      .listNamespacedPod(namespace, null, null, null, null, null, null, null, null, null, null, null, null)
+      .map(
+        _.getItems.asScala
+          .flatMap(pod =&gt; phase(pod).map(pod.getMetadata.getName -&gt; _))
+          .toMap
+      )
+
+  private def isNotFound(error: Throwable): Boolean = error match
+    case e: HttpClientResponseException =&gt; e.getStatus == HttpStatus.NOT_FOUND
+    case _ =&gt; false
+
+  private def phase(pod: V1Pod): Option[String] =
+    Option(pod.getStatus).flatMap(status =&gt; Option(status.getPhase))</code></pre>
 </div>
 </div>
 </div>
@@ -8290,6 +8563,46 @@ class SecretController {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.client
+
+import io.micronaut.http.annotation.{Controller, Get}
+import io.micronaut.kubernetes.client.openapi.model.V1Secret
+import io.micronaut.kubernetes.client.openapi.watcher.WatchEvent
+import io.micronaut.kubernetes.client.openapi.watcher.api.CoreV1ApiWatcher
+import jakarta.annotation.PreDestroy
+import jakarta.validation.constraints.NotNull
+import org.slf4j.LoggerFactory
+import reactor.core.Disposable
+
+import java.util.concurrent.ConcurrentHashMap
+
+@Controller("/secrets")
+class SecretController(coreV1ApiWatcher: CoreV1ApiWatcher):
+
+  private val log = LoggerFactory.getLogger(classOf[SecretController])
+  private val watches = ConcurrentHashMap[String, Disposable]()
+
+  @Get("/{namespace}")
+  def startWatchingSecrets(@NotNull namespace: String): Unit =
+    watches.compute(
+      namespace,
+      (_, current) =&gt; if current != null &amp;&amp; !current.isDisposed then current else coreV1ApiWatcher
+        .listNamespacedSecret(namespace, null, null, null, null, null, null, null, null, null, null, null, true)
+        .subscribe(logEvent)
+    )
+
+  private def logEvent(event: WatchEvent[V1Secret]): Unit =
+    Option(event.`object`) match
+      case Some(secret) =&gt; log.info("{} secret {}", event.`type`, secret.getMetadata.getName) // not the values of the secret
+      case None =&gt; log.warn("{} {}", event.`type`, event.status)
+
+  @PreDestroy
+  def stopWatchingSecrets(): Unit =
+    watches.values.forEach(_.dispose())</code></pre>
+</div>
+</div>
 <div class="admonitionblock important">
 <table>
 <tr>
@@ -8508,6 +8821,29 @@ class SecretResourceEventHandler implements ResourceEventHandler&lt;V1Secret&gt;
         LOG.info("{} secret deleted!", obj.metadata.name)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.client.secret
+
+import io.micronaut.kubernetes.client.openapi.informer.handler.{Informer, ResourceEventHandler}
+import io.micronaut.kubernetes.client.openapi.model.V1Secret
+import org.slf4j.LoggerFactory
+
+@Informer(apiType = classOf[V1Secret]) // <b class="conum">(1)</b>
+class SecretResourceEventHandler extends ResourceEventHandler[V1Secret]: // <b class="conum">(2)</b>
+
+  private val log = LoggerFactory.getLogger(classOf[SecretResourceEventHandler])
+
+  override def onAdd(obj: V1Secret): Unit =
+    log.info("{} secret added!", obj.getMetadata.getName)
+
+  override def onUpdate(oldObj: V1Secret, newObj: V1Secret): Unit =
+    log.info("{} secret updated!", oldObj.getMetadata.getName)
+
+  override def onDelete(obj: V1Secret, deletedFinalStateUnknown: Boolean): Unit =
+    log.info("{} secret deleted!", obj.getMetadata.getName)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -8795,6 +9131,40 @@ class ConfigMapInformer {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.client.configmap
+
+import io.micronaut.context.annotation.Context
+import io.micronaut.kubernetes.client.openapi.informer.SharedIndexInformerFactory
+import io.micronaut.kubernetes.client.openapi.informer.handler.ResourceEventHandler
+import io.micronaut.kubernetes.client.openapi.model.V1ConfigMap
+import io.micronaut.kubernetes.client.openapi.resolver.NamespaceResolver
+import jakarta.annotation.PostConstruct
+import org.slf4j.LoggerFactory
+
+@Context
+class ConfigMapInformer(sharedIndexInformerFactory: SharedIndexInformerFactory, namespaceResolver: NamespaceResolver):
+
+  private val log = LoggerFactory.getLogger(classOf[ConfigMapInformer])
+
+  @PostConstruct
+  def initialize(): Unit =
+    val namespace = namespaceResolver.resolveNamespace()
+    val sharedIndexInformer = sharedIndexInformerFactory.sharedIndexInformerFor(classOf[V1ConfigMap], namespace)
+    sharedIndexInformer.addEventHandler(
+      new ResourceEventHandler[V1ConfigMap]:
+        override def onAdd(obj: V1ConfigMap): Unit =
+          log.info("{} config map added!", obj.getMetadata.getName)
+
+        override def onUpdate(oldObj: V1ConfigMap, newObj: V1ConfigMap): Unit =
+          log.info("{} config map updated!", oldObj.getMetadata.getName)
+
+        override def onDelete(obj: V1ConfigMap, deletedFinalStateUnknown: Boolean): Unit =
+          log.info("{} config map deleted!", obj.getMetadata.getName)
+    )</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>By using the <a href="../api/io/micronaut/kubernetes/client/openapi/informer/SharedIndexInformerFactory.html">SharedIndexInformerFactory</a> bean you can also get an existing informer:</p>
 </div>
@@ -8824,6 +9194,11 @@ class ConfigMapInformer {
 <pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">        SharedIndexInformer&lt;V1ConfigMap&gt; informer = sharedIndexInformerFactory.getExistingSharedIndexInformer(
             V1ConfigMap,
             namespace)</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">    val informer = sharedIndexInformerFactory.getExistingSharedIndexInformer(classOf[V1ConfigMap], namespace)</code></pre>
 </div>
 </div>
 </div>
@@ -8883,6 +9258,15 @@ The local cache starts out empty, and gets populated and updated.</p>
         Indexer&lt;V1ConfigMap&gt; indexer = informer.indexer
         return indexer.list()
     }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  def all(): util.List[V1ConfigMap] =
+    val namespace = namespaceResolver.resolveNamespace()
+    val informer = sharedIndexInformerFactory.getExistingSharedIndexInformer(classOf[V1ConfigMap], namespace)
+    val indexer = informer.getIndexer
+    indexer.list()</code></pre>
 </div>
 </div>
 </div>
@@ -8962,6 +9346,19 @@ class CustomObject implements KubernetesObject {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Serdeable
+case class CustomObject(apiVersion: String, kind: String, metadata: V1ObjectMeta, value: String)
+  extends KubernetesObject:
+
+  override def getApiVersion: String = apiVersion
+
+  override def getKind: String = kind
+
+  override def getMetadata: V1ObjectMeta = metadata</code></pre>
+</div>
+</div>
 <div class="ulist">
 <ul>
 <li>
@@ -9029,6 +9426,23 @@ class CustomObjectList implements KubernetesListObject {
 
     // getters/setters omitted
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">import java.util
+
+@Serdeable
+case class CustomObjectList(apiVersion: String, kind: String, metadata: V1ListMeta, items: util.List[CustomObject])
+  extends KubernetesListObject:
+
+  override def getApiVersion: String = apiVersion
+
+  override def getKind: String = kind
+
+  override def getMetadata: V1ListMeta = metadata
+
+  override def getItems: util.List[CustomObject] = items</code></pre>
 </div>
 </div>
 <div class="ulist">
@@ -9331,6 +9745,77 @@ interface CustomObjectApiReactor {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@KubernetesClientApiReactor
+@BootstrapContextCompatible
+@Client("kubernetes")
+trait CustomObjectApiReactor:
+
+  @Post("/apis/custom.test.io/v1/namespaces/{namespace}/customobjects")
+  @Consumes(Array("application/json", "application/yaml", "application/vnd.kubernetes.protobuf", "application/cbor"))
+  def createNamespacedCustomObject(
+    @PathVariable("namespace") namespace: String,
+    @Body body: CustomObject,
+    @QueryValue("pretty") @Nullable pretty: String,
+    @QueryValue("dryRun") @Nullable dryRun: String,
+    @QueryValue("fieldManager") @Nullable fieldManager: String,
+    @QueryValue("fieldValidation") @Nullable fieldValidation: String
+  ): Mono[CustomObject]
+
+  @Delete("/apis/custom.test.io/v1/namespaces/{namespace}/customobjects/{name}")
+  @Consumes(Array("application/json", "application/yaml", "application/vnd.kubernetes.protobuf", "application/cbor"))
+  def deleteNamespacedCustomObject(
+    @PathVariable("name") name: String,
+    @PathVariable("namespace") namespace: String,
+    @QueryValue("pretty") @Nullable pretty: String,
+    @QueryValue("dryRun") @Nullable dryRun: String,
+    @QueryValue("gracePeriodSeconds") @Nullable gracePeriodSeconds: Integer,
+    @QueryValue("ignoreStoreReadErrorWithClusterBreakingPotential") @Nullable
+    ignoreStoreReadErrorWithClusterBreakingPotential: java.lang.Boolean,
+    @QueryValue("orphanDependents") @Nullable orphanDependents: java.lang.Boolean,
+    @QueryValue("propagationPolicy") @Nullable propagationPolicy: String,
+    @Body @Nullable body: V1DeleteOptions
+  ): Mono[DeleteResponse[CustomObject]]
+
+  @Get("/apis/custom.test.io/v1/namespaces/{namespace}/customobjects")
+  @Consumes(Array("application/json", "application/yaml", "application/vnd.kubernetes.protobuf", "application/cbor", "application/json;stream=watch", "application/vnd.kubernetes.protobuf;stream=watch", "application/cbor-seq"))
+  def listNamespacedCustomObject(
+    @PathVariable("namespace") namespace: String,
+    @QueryValue("pretty") @Nullable pretty: String,
+    @QueryValue("allowWatchBookmarks") @Nullable allowWatchBookmarks: java.lang.Boolean,
+    @QueryValue("continue") @Nullable _continue: String,
+    @QueryValue("fieldSelector") @Nullable fieldSelector: String,
+    @QueryValue("labelSelector") @Nullable labelSelector: String,
+    @QueryValue("limit") @Nullable limit: Integer,
+    @QueryValue("resourceVersion") @Nullable resourceVersion: String,
+    @QueryValue("resourceVersionMatch") @Nullable resourceVersionMatch: String,
+    @QueryValue("sendInitialEvents") @Nullable sendInitialEvents: java.lang.Boolean,
+    @QueryValue("timeoutSeconds") @Nullable timeoutSeconds: Integer,
+    @QueryValue("watch") @Nullable watch: java.lang.Boolean
+  ): Mono[CustomObjectList]
+
+  @Get("/apis/custom.test.io/v1/namespaces/{namespace}/customobjects/{name}")
+  @Consumes(Array("application/json", "application/yaml", "application/vnd.kubernetes.protobuf", "application/cbor"))
+  def readNamespacedCustomObject(
+    @PathVariable("name") name: String,
+    @PathVariable("namespace") namespace: String,
+    @QueryValue("pretty") @Nullable pretty: String
+  ): Mono[CustomObject]
+
+  @Put("/apis/custom.test.io/v1/namespaces/{namespace}/customobjects/{name}")
+  @Consumes(Array("application/json", "application/yaml", "application/vnd.kubernetes.protobuf", "application/cbor"))
+  def replaceNamespacedCustomObject(
+    @PathVariable("name") name: String,
+    @PathVariable("namespace") namespace: String,
+    @Body body: CustomObject,
+    @QueryValue("pretty") @Nullable pretty: String,
+    @QueryValue("dryRun") @Nullable dryRun: String,
+    @QueryValue("fieldManager") @Nullable fieldManager: String,
+    @QueryValue("fieldValidation") @Nullable fieldValidation: String
+  ): Mono[CustomObject]</code></pre>
+</div>
+</div>
 <div class="ulist">
 <ul>
 <li>
@@ -9439,6 +9924,30 @@ interface CustomObjectApiWatcher {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@KubernetesClientApiWatcher
+@Client("kubernetes")
+trait CustomObjectApiWatcher:
+
+  @Get("/apis/custom.test.io/v1/namespaces/{namespace}/customobjects")
+  @Consumes(Array("application/json", "application/yaml", "application/vnd.kubernetes.protobuf", "application/cbor", "application/json;stream=watch", "application/vnd.kubernetes.protobuf;stream=watch", "application/cbor-seq"))
+  def listCustomObject(
+    @PathVariable("namespace") namespace: String,
+    @QueryValue("pretty") @Nullable pretty: String,
+    @QueryValue("allowWatchBookmarks") @Nullable allowWatchBookmarks: java.lang.Boolean,
+    @QueryValue("continue") @Nullable _continue: String,
+    @QueryValue("fieldSelector") @Nullable fieldSelector: String,
+    @QueryValue("labelSelector") @Nullable labelSelector: String,
+    @QueryValue("limit") @Nullable limit: Integer,
+    @QueryValue("resourceVersion") @Nullable resourceVersion: String,
+    @QueryValue("resourceVersionMatch") @Nullable resourceVersionMatch: String,
+    @QueryValue("sendInitialEvents") @Nullable sendInitialEvents: java.lang.Boolean,
+    @QueryValue("timeoutSeconds") @Nullable timeoutSeconds: Integer,
+    @QueryValue("watch") @Nullable watch: java.lang.Boolean
+  ): Flux[WatchEvent[CustomObject]]</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>In the OpenApi Spec of the official Java client library, names of list types are usually equal to names of list item types plus <code>List</code> suffix.
 For example: <code>V1SecretList</code> = <code>V1Secret</code> + <code>List</code>, <code>V1ConfigMapList</code> = <code>V1ConfigMap</code> + <code>List</code>, etc. If that is not case for your classes which
@@ -9492,6 +10001,18 @@ class CustomTypeNameMapper implements TypeNameMapper {
         return mappings
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Singleton
+class CustomTypeNameMapper extends TypeNameMapper:
+
+  override def getMappings: util.Map[String, String] =
+    util.Map.of(
+      "io.micronaut.docs.openapi.informer.example2.CustomObjectCollection",
+      "io.micronaut.docs.openapi.informer.example2.CustomObject"
+    )</code></pre>
 </div>
 </div>
 </div>
@@ -9644,6 +10165,27 @@ class ConfigMapReconciler implements ResourceReconciler&lt;V1ConfigMap&gt; { // 
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.operator
+
+import io.micronaut.kubernetes.client.openapi.informer.handler.Informer
+import io.micronaut.kubernetes.client.openapi.model.V1ConfigMap
+import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.{Request, ResourceReconciler, Result}
+import io.micronaut.kubernetes.client.openapi.operator.{Operator, OperatorResourceLister}
+
+import scala.jdk.OptionConverters.*
+
+@Operator(informer = new Informer(apiType = classOf[V1ConfigMap])) // <b class="conum">(1)</b>
+class ConfigMapReconciler
+  extends ResourceReconciler[V1ConfigMap]: // <b class="conum">(2)</b>
+
+  override def reconcile(request: Request, lister: OperatorResourceLister[V1ConfigMap]): Result = // <b class="conum">(3)</b>
+    val configMap = lister.get(request).toScala // <b class="conum">(4)</b>
+    // .. reconcile  <b class="conum">(5)</b>
+    Result(false) // <b class="conum">(6)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -9785,6 +10327,22 @@ class OnAddFilter implements Predicate&lt;V1ConfigMap&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.operator
+
+import io.micronaut.kubernetes.client.openapi.model.V1ConfigMap
+import jakarta.inject.Singleton
+
+import java.util.function.Predicate
+
+@Singleton
+class OnAddFilter extends Predicate[V1ConfigMap]:
+
+  override def test(configMap: V1ConfigMap): Boolean =
+    Option(configMap.getMetadata.getAnnotations).exists(_.containsKey("io.micronaut.operator"))</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p><code>onUpdateFilter</code></p>
 </div>
@@ -9857,6 +10415,22 @@ class OnUpdateFilter implements BiPredicate&lt;V1ConfigMap, V1ConfigMap&gt; {
             &amp;&amp; newConfigMap.metadata.annotations.containsKey("io.micronaut.operator")
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.operator
+
+import io.micronaut.kubernetes.client.openapi.model.V1ConfigMap
+import jakarta.inject.Singleton
+
+import java.util.function.BiPredicate
+
+@Singleton
+class OnUpdateFilter extends BiPredicate[V1ConfigMap, V1ConfigMap]:
+
+  override def test(oldConfigMap: V1ConfigMap, newConfigMap: V1ConfigMap): Boolean =
+    Option(newConfigMap.getMetadata.getAnnotations).exists(_.containsKey("io.micronaut.operator"))</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -9933,6 +10507,22 @@ class OnDeleteFilter implements BiPredicate&lt;V1ConfigMap, Boolean&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.operator
+
+import io.micronaut.kubernetes.client.openapi.model.V1ConfigMap
+import jakarta.inject.Singleton
+
+import java.util.function.BiPredicate
+
+@Singleton
+class OnDeleteFilter extends BiPredicate[V1ConfigMap, java.lang.Boolean]:
+
+  override def test(configMap: V1ConfigMap, deletedFinalStateUnknown: java.lang.Boolean): Boolean =
+    Option(configMap.getMetadata.getAnnotations).exists(_.containsKey("io.micronaut.operator"))</code></pre>
+</div>
+</div>
 <div class="admonitionblock important">
 <table>
 <tr>
@@ -9986,6 +10576,21 @@ class ConfigMapReconcilerWithFilters : ResourceReconciler&lt;V1ConfigMap&gt; {
         onDeleteFilter = OnDeleteFilter)
 class ConfigMapReconcilerWithFilters implements ResourceReconciler&lt;V1ConfigMap&gt; {
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Operator(
+  informer = new Informer(apiType = classOf[V1ConfigMap]),
+  onAddFilter = classOf[OnAddFilter],
+  onUpdateFilter = classOf[OnUpdateFilter],
+  onDeleteFilter = classOf[OnDeleteFilter]
+)
+class ConfigMapReconcilerWithFilters extends ResourceReconciler[V1ConfigMap]:
+
+  override def reconcile(request: Request, lister: OperatorResourceLister[V1ConfigMap]): Result =
+    // .. reconcile
+    Result(false)</code></pre>
 </div>
 </div>
 <div class="sect1">
@@ -10146,6 +10751,44 @@ class SecretOperator {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package micronaut.operator
+
+import io.micronaut.context.annotation.Context
+import io.micronaut.kubernetes.client.openapi.informer.SharedIndexInformerFactory
+import io.micronaut.kubernetes.client.openapi.model.V1Secret
+import io.micronaut.kubernetes.client.openapi.operator.OperatorResourceLister
+import io.micronaut.kubernetes.client.openapi.operator.controller.ControllerFactory
+import io.micronaut.kubernetes.client.openapi.operator.controller.reconciler.{Request, ResourceReconciler, Result}
+import io.micronaut.kubernetes.client.openapi.resolver.NamespaceResolver
+import org.slf4j.LoggerFactory
+
+import java.util.Collections
+import scala.jdk.OptionConverters.*
+
+@Context
+class SecretOperator(
+  sharedIndexInformerFactory: SharedIndexInformerFactory,
+  controllerFactory: ControllerFactory,
+  namespaceResolver: NamespaceResolver
+):
+
+  private val log = LoggerFactory.getLogger(classOf[SecretOperator])
+  private val namespace = namespaceResolver.resolveNamespace()
+
+  sharedIndexInformerFactory.sharedIndexInformerFor(classOf[V1Secret], namespace)
+  controllerFactory.createController(classOf[V1Secret], Collections.singleton(namespace), SecretReconciler())
+
+  private class SecretReconciler extends ResourceReconciler[V1Secret]:
+
+    override def reconcile(request: Request, lister: OperatorResourceLister[V1Secret]): Result =
+      val secret = lister.get(request).toScala
+      log.info("Reconciling secret: {}", request)
+      // .. reconcile
+      Result(false)</code></pre>
 </div>
 </div>
 <div class="paragraph">
