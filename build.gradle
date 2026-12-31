@@ -1,4 +1,6 @@
 plugins {
+    // The common convention applies it to the projects, and Gradle's Scala plugin then needs it here first
+    id "idea"
     id "io.micronaut.build.internal.parent"
 }
 

@@ -1,0 +1,18 @@
+plugins {
+    id "io.micronaut.build.internal.kubernetes-examples"
+    id "io.micronaut.build.internal.kubernetes-scala"
+}
+
+dependencies {
+    // The compiler plugin loads type element visitors from the compile classpath
+    compileOnly(mnValidation.micronaut.validation.processor)
+    implementation(libs.scala3.library)
+    implementation(mnValidation.micronaut.validation)
+    implementation(mnSerde.micronaut.serde.jackson)
+    implementation(mn.micronaut.management)
+    runtimeOnly(libs.micronaut.runtime.scala)
+    runtimeOnly(mnLogging.logback.classic)
+    testImplementation(mnTest.micronaut.test.junit5)
+    testImplementation(mnTest.mockito.core)
+    testRuntimeOnly(mnTest.junit.jupiter.engine)
+}
