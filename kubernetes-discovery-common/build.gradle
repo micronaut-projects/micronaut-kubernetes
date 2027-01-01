@@ -1,0 +1,13 @@
+plugins {
+    id 'io.micronaut.build.internal.kubernetes-module'
+}
+
+micronautBuild {
+    binaryCompatibility {
+        enabledAfter('9.2.0')
+    }
+}
+
+dependencies {
+    implementation(mn.micronaut.inject)
+}

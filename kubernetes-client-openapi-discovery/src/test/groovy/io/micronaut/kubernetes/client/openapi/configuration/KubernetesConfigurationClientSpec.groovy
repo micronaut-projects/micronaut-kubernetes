@@ -28,6 +28,7 @@ import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.createPo
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.createSecret
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.deleteConfigMap
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.deleteSecret
+import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.getConfigMap
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.replaceConfigMap
 import static io.micronaut.kubernetes.openapi.test.KubernetesOperations.replaceSecret
 
@@ -42,6 +43,7 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
     private static final GAME_CONFIG_PROPERTIES_PS_NAME = createConfigMapPropSourceName("game-config-properties")
     private static final GAME_CONFIG_YML_PS_NAME = createConfigMapPropSourceName("game-config-yml")
     private static final LITERAL_CONFIG_PS_NAME = createConfigMapPropSourceName("literal-config")
+    private static final ROOT_CA_CONFIG_MAP = "kube-root-ca.crt"
     private static final CONFIG_MAP_LIST_PS_NAME = "Kubernetes V1ConfigMapList"
     private static final CONFIG_MAP_LIST_PS_KEY = "v1configmaplist.resource-version"
 
@@ -95,6 +97,11 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
         V1PodSpec podSpec2 = getPodSpecModel([getContainerModel("test-cont-2")])
         V1Pod pod2 = getPodModel(POD_NAME, podSpec2, ["podLabelKey20": "podLabelValue20"])
         createPod(api, NAMESPACE_NAME_2, pod2)
+
+        // Kubernetes publishes the namespace root CA asynchronously after namespace creation.
+        new PollingConditions(timeout: 10).eventually {
+            assert getConfigMap(api, ROOT_CA_CONFIG_MAP, NAMESPACE_NAME_1).data.containsKey("ca.crt")
+        }
     }
 
     void "read json, properties, yml and literal config maps"() {
@@ -112,7 +119,8 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
         def propertySources = KubernetesConfigurationClient.propertySourceCache
 
         then:
-        propertySources.size() == 5
+        propertySources.size() == 6
+        propertySources.get(createConfigMapPropSourceName(ROOT_CA_CONFIG_MAP)).contains("ca.crt")
 
         propertySources.get(GAME_CONFIG_JSON_PS_NAME) != null
         propertySources.get(GAME_CONFIG_JSON_PS_NAME).size() == 5
@@ -155,12 +163,13 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
     void "read config maps and watch enabled"() {
         given:
         ApplicationContext context = ApplicationContext.run([
-                "micronaut.config-client.enabled"      : true,
-                "kubernetes.client.kube-config-path"   : "file:" + kubeConfigFile.toString(),
-                "kubernetes.client.namespace"          : NAMESPACE_NAME_2,
-                "kubernetes.client.config-maps.enabled": true,
-                "kubernetes.client.config-maps.use-api": true,
-                "kubernetes.client.config-maps.watch"  : true
+                "micronaut.config-client.enabled"       : true,
+                "kubernetes.client.kube-config-path"    : "file:" + kubeConfigFile.toString(),
+                "kubernetes.client.namespace"           : NAMESPACE_NAME_2,
+                "kubernetes.client.config-maps.enabled" : true,
+                "kubernetes.client.config-maps.use-api" : true,
+                "kubernetes.client.config-maps.watch"   : true,
+                "kubernetes.client.config-maps.excludes": [ROOT_CA_CONFIG_MAP]
         ], Environment.KUBERNETES)
 
         def watcher = context.getBean(KubernetesConfigMapWatcher.class)
@@ -268,7 +277,7 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
                 "kubernetes.client.config-maps.enabled" : true,
                 "kubernetes.client.config-maps.use-api" : true,
                 "kubernetes.client.config-maps.watch"   : false,
-                "kubernetes.client.config-maps.excludes": ["game-config-json", "game-config-yml"]
+                "kubernetes.client.config-maps.excludes": ["game-config-json", "game-config-yml", ROOT_CA_CONFIG_MAP]
         ], Environment.KUBERNETES)
 
         when:
@@ -276,6 +285,7 @@ class KubernetesConfigurationClientSpec extends K3sContainerSpec {
 
         then:
         propertySources.size() == 3
+        !propertySources.containsKey(createConfigMapPropSourceName(ROOT_CA_CONFIG_MAP))
         propertySources.get(GAME_CONFIG_PROPERTIES_PS_NAME) != null
         propertySources.get(GAME_CONFIG_PROPERTIES_PS_NAME).get("enemies") == "zombies"
         propertySources.get(LITERAL_CONFIG_PS_NAME) != null
