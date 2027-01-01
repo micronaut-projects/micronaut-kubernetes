@@ -345,7 +345,8 @@ loadScripts(document, 'script');</script>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</span>&nbsp;<span class="element-name">configMapAsMap</span><wbr><span class="parameters">(io.kubernetes.client.openapi.models.V1ConfigMap&nbsp;configMap,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a>&lt;io.micronaut.context.env.PropertySourceLoader&gt;&nbsp;propertySourceLoaders)</span></div>
-<div class="block">Converts a <code>V1ConfigMap</code> into a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link"><code>Map</code></a>.</div>
+<div class="block">Converts a <code>V1ConfigMap</code> into a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link"><code>Map</code></a>. A single entry is parsed as a file
+only when a property source loader supports its extension. Otherwise the entries are literal properties.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
 <dd><code>configMap</code> - the <code>V1ConfigMap</code> instance</dd>

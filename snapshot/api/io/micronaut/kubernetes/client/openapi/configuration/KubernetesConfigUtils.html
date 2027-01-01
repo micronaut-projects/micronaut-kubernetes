@@ -63,10 +63,10 @@ loadScripts(document, 'script');</script>
 </li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
+<li><a href="#configMapAsMap(io.micronaut.kubernetes.client.openapi.model.V1ConfigMap,java.util.Collection)" tabindex="0">configMapAsMap(V1ConfigMap, Collection)</a></li>
 <li><a href="#createResVersionPropertyName(io.micronaut.kubernetes.client.openapi.common.KubernetesObject)" tabindex="0">createResVersionPropertyName(KubernetesObject)</a></li>
 <li><a href="#createPropertySourceName(io.micronaut.kubernetes.client.openapi.common.KubernetesObject)" tabindex="0">createPropertySourceName(KubernetesObject)</a></li>
 <li><a href="#createPropertySourceName(java.lang.String,java.lang.Class)" tabindex="0">createPropertySourceName(String, Class)</a></li>
-<li><a href="#configMapAsMap(io.micronaut.kubernetes.client.openapi.model.V1ConfigMap,java.util.Collection)" tabindex="0">configMapAsMap(V1ConfigMap, Collection)</a></li>
 <li><a href="#configMapAsPropertySource(io.micronaut.kubernetes.client.openapi.model.V1ConfigMap,java.util.Collection)" tabindex="0">configMapAsPropertySource(V1ConfigMap, Collection)</a></li>
 <li><a href="#secretAsMap(io.micronaut.kubernetes.client.openapi.model.V1Secret)" tabindex="0">secretAsMap(V1Secret)</a></li>
 <li><a href="#secretAsPropertySource(io.micronaut.kubernetes.client.openapi.model.V1Secret)" tabindex="0">secretAsPropertySource(V1Secret)</a></li>
@@ -230,6 +230,24 @@ loadScripts(document, 'script');</script>
 <h2>Method Details</h2>
 <ul class="member-list">
 <li>
+<section class="detail" id="configMapAsMap(io.micronaut.kubernetes.client.openapi.model.V1ConfigMap,java.util.Collection)">
+<h3>configMapAsMap</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</span>&nbsp;<span class="element-name">configMapAsMap</span><wbr><span class="parameters">(<a href="../model/V1ConfigMap.html" title="class in io.micronaut.kubernetes.client.openapi.model">V1ConfigMap</a>&nbsp;configMap,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a>&lt;io.micronaut.context.env.PropertySourceLoader&gt;&nbsp;propertySourceLoaders)</span></div>
+<div class="block">Converts a <a href="../model/V1ConfigMap.html" title="class in io.micronaut.kubernetes.client.openapi.model"><code>V1ConfigMap</code></a> into a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link"><code>Map</code></a>. A single entry is parsed as a file
+only when a property source loader supports its extension. Otherwise the entries are literal properties.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>configMap</code> - the <a href="../model/V1ConfigMap.html" title="class in io.micronaut.kubernetes.client.openapi.model"><code>V1ConfigMap</code></a> instance</dd>
+<dd><code>propertySourceLoaders</code> - the collection of property source loaders</dd>
+<dt>Returns:</dt>
+<dd><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link"><code>Map</code></a> instance</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="createResVersionPropertyName(io.micronaut.kubernetes.client.openapi.common.KubernetesObject)">
 <h3>createResVersionPropertyName</h3>
 <div class="horizontal-scroll">
@@ -272,23 +290,6 @@ loadScripts(document, 'script');</script>
 <dd><code>type</code> - the kubernetes type</dd>
 <dt>Returns:</dt>
 <dd>property source name</dd>
-</dl>
-</div>
-</section>
-</li>
-<li>
-<section class="detail" id="configMapAsMap(io.micronaut.kubernetes.client.openapi.model.V1ConfigMap,java.util.Collection)">
-<h3>configMapAsMap</h3>
-<div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&gt;</span>&nbsp;<span class="element-name">configMapAsMap</span><wbr><span class="parameters">(<a href="../model/V1ConfigMap.html" title="class in io.micronaut.kubernetes.client.openapi.model">V1ConfigMap</a>&nbsp;configMap,
- <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a>&lt;io.micronaut.context.env.PropertySourceLoader&gt;&nbsp;propertySourceLoaders)</span></div>
-<div class="block">Converts a <a href="../model/V1ConfigMap.html" title="class in io.micronaut.kubernetes.client.openapi.model"><code>V1ConfigMap</code></a> into a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link"><code>Map</code></a>.</div>
-<dl class="notes">
-<dt>Parameters:</dt>
-<dd><code>configMap</code> - the <a href="../model/V1ConfigMap.html" title="class in io.micronaut.kubernetes.client.openapi.model"><code>V1ConfigMap</code></a> instance</dd>
-<dd><code>propertySourceLoaders</code> - the collection of property source loaders</dd>
-<dt>Returns:</dt>
-<dd><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link"><code>Map</code></a> instance</dd>
 </dl>
 </div>
 </section>

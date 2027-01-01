@@ -2009,13 +2009,14 @@ includes = ["my-config-map", "other-config-map"]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Or:</p>
+<p>A namespace-wide scan also reads the <code>ca.crt</code> entry from the <code>kube-root-ca.crt</code> ConfigMap that Kubernetes creates.
+To omit that property, exclude the ConfigMap by name.</p>
 </div>
 <div class="openblock">
 <div class="content">
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">kubernetes.client.config-maps.excludes=not-this-config-map</code></pre>
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">kubernetes.client.config-maps.excludes=kube-root-ca.crt</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -2023,13 +2024,13 @@ includes = ["my-config-map", "other-config-map"]</code></pre>
 <pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">kubernetes:
   client:
     config-maps:
-      excludes: not-this-config-map</code></pre>
+      excludes: kube-root-ca.crt</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[kubernetes.client.config-maps]
-excludes = "not-this-config-map"</code></pre>
+excludes = "kube-root-ca.crt"</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -2037,7 +2038,7 @@ excludes = "not-this-config-map"</code></pre>
 <pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">kubernetes {
   client {
     configMaps {
-      excludes = "not-this-config-map"
+      excludes = "kube-root-ca.crt"
     }
   }
 }</code></pre>
@@ -2049,7 +2050,7 @@ excludes = "not-this-config-map"</code></pre>
   kubernetes {
     client {
       config-maps {
-        excludes = "not-this-config-map"
+        excludes = "kube-root-ca.crt"
       }
     }
   }
@@ -2062,7 +2063,7 @@ excludes = "not-this-config-map"</code></pre>
   "kubernetes": {
     "client": {
       "config-maps": {
-        "excludes": "not-this-config-map"
+        "excludes": "kube-root-ca.crt"
       }
     }
   }
@@ -6776,13 +6777,14 @@ includes = ["my-config-map", "other-config-map"]</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Or:</p>
+<p>A namespace-wide scan also reads the <code>ca.crt</code> entry from the <code>kube-root-ca.crt</code> ConfigMap that Kubernetes creates.
+To omit that property, exclude the ConfigMap by name.</p>
 </div>
 <div class="openblock">
 <div class="content">
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">kubernetes.client.config-maps.excludes=not-this-config-map</code></pre>
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">kubernetes.client.config-maps.excludes=kube-root-ca.crt</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -6790,13 +6792,13 @@ includes = ["my-config-map", "other-config-map"]</code></pre>
 <pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">kubernetes:
   client:
     config-maps:
-      excludes: not-this-config-map</code></pre>
+      excludes: kube-root-ca.crt</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[kubernetes.client.config-maps]
-excludes = "not-this-config-map"</code></pre>
+excludes = "kube-root-ca.crt"</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -6804,7 +6806,7 @@ excludes = "not-this-config-map"</code></pre>
 <pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">kubernetes {
   client {
     configMaps {
-      excludes = "not-this-config-map"
+      excludes = "kube-root-ca.crt"
     }
   }
 }</code></pre>
@@ -6816,7 +6818,7 @@ excludes = "not-this-config-map"</code></pre>
   kubernetes {
     client {
       config-maps {
-        excludes = "not-this-config-map"
+        excludes = "kube-root-ca.crt"
       }
     }
   }
@@ -6829,7 +6831,7 @@ excludes = "not-this-config-map"</code></pre>
   "kubernetes": {
     "client": {
       "config-maps": {
-        "excludes": "not-this-config-map"
+        "excludes": "kube-root-ca.crt"
       }
     }
   }
@@ -11291,6 +11293,13 @@ set of beans that are required just for config import processing.</p>
 <p>Literal values</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>When reading a ConfigMap through the Kubernetes API, Micronaut treats the entries as literal properties by default.
+If the ConfigMap has exactly one data entry and a registered property source loader supports the key&#8217;s extension,
+Micronaut parses the value as a configuration file.
+For example, a single <code>datasources.default.url</code> key supplies the JDBC URL directly, while a single <code>application.properties</code>
+key supplies a file whose contents are parsed into individual properties.</p>
 </div>
 <div class="paragraph">
 <p>To import a specific <code>ConfigMap</code> by name, add an entry such as:</p>

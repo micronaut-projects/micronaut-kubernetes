@@ -50,6 +50,7 @@ io.micronaut.kubernetes.client.rxjava3
 io.micronaut.kubernetes.configuration
 io.micronaut.kubernetes.configuration.imports
 io.micronaut.kubernetes.discovery
+io.micronaut.kubernetes.discovery.config
 io.micronaut.kubernetes.discovery.informer
 io.micronaut.kubernetes.discovery.provider
 io.micronaut.kubernetes.health
