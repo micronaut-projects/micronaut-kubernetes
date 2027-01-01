@@ -24,7 +24,11 @@ import io.kubernetes.client.extended.workqueue.RateLimitingQueue;
 import io.kubernetes.client.informer.ResourceEventHandler;
 import io.kubernetes.client.informer.SharedIndexInformer;
 import io.micronaut.context.BeanContext;
+import io.micronaut.context.Qualifier;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.util.SupplierUtil;
+import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.BeanType;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.kubernetes.client.informer.SharedIndexInformerFactory;
 import io.micronaut.kubernetes.client.operator.ControllerConfiguration;
@@ -39,6 +43,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Default implementation of the {@link ControllerBuilder}.
@@ -52,6 +57,8 @@ public class DefaultControllerBuilder implements ControllerBuilder {
     public static final Logger LOG = LoggerFactory.getLogger(DefaultControllerBuilder.class);
 
     private final BeanContext beanContext;
+    @SuppressWarnings("rawtypes")
+    private final Supplier<Qualifier<RateLimitingQueue>> queueQualifier;
     private final ControllerWatchBuilder controllerWatchBuilder;
     private final SharedIndexInformerFactory sharedIndexInformerFactory;
     private final OperatorConfigurationProperties operatorConfiguration;
@@ -62,6 +69,9 @@ public class DefaultControllerBuilder implements ControllerBuilder {
             SharedIndexInformerFactory sharedIndexInformerFactory,
             OperatorConfigurationProperties operatorConfiguration) {
         this.beanContext = beanContext;
+        // A controller may register its queue under the same name as the source definition.
+        this.queueQualifier = SupplierUtil.memoized(() ->
+                new DefinitionQualifier<>(beanContext.getBeanDefinition(RateLimitingQueue.class)));
         this.controllerWatchBuilder = controllerWatchBuilder;
         this.sharedIndexInformerFactory = sharedIndexInformerFactory;
         this.operatorConfiguration = operatorConfiguration;
@@ -73,7 +83,7 @@ public class DefaultControllerBuilder implements ControllerBuilder {
         final Set<String> namespaces = controllerConfiguration.getNamespaces();
         final String name = controllerConfiguration.getName();
 
-        final RateLimitingQueue<Request> workQueue = beanContext.createBean(RateLimitingQueue.class);
+        final RateLimitingQueue<Request> workQueue = beanContext.createBean(RateLimitingQueue.class, queueQualifier.get());
         beanContext.registerSingleton(RateLimitingQueue.class, workQueue, Qualifiers.byName(name));
 
         final ControllerWatch<? extends KubernetesObject> controllerWatch = controllerWatchBuilder.buildControllerWatch(controllerConfiguration, workQueue);
@@ -115,5 +125,12 @@ public class DefaultControllerBuilder implements ControllerBuilder {
                         workerCount, Controllers.namedControllerThreadFactory(name + "-controller")));
 
         return controller;
+    }
+
+    private record DefinitionQualifier<T>(BeanDefinition<T> definition) implements Qualifier<T> {
+        @Override
+        public <BT extends BeanType<T>> Stream<BT> reduce(Class<T> beanType, Stream<BT> candidates) {
+            return candidates.filter(definition::equals);
+        }
     }
 }
