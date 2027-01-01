@@ -12,6 +12,9 @@ snippet::io.micronaut.docs.informer.ConfigMapInformer[tags="handler"]
 <1> The ann:kubernetes.client.informer.Informer[] annotation defines the Kubernetes resource type and resource list type
 <2> The https://javadoc.io/doc/io.kubernetes/client-java/latest/io/kubernetes/client/informer/ResourceEventHandler.html[ResourceEventHandler] interface declares method handlers for added, updated and deleted resource
 
+[.lang-typescript]
+NOTE: The informer calls the methods of a TypeScript handler from its own thread and does not wait for a `Promise`, so they are not `async`. Each event loop has an object of its own for a bean. If the handler keeps something in a field that a later call reads, annotate the class with `@OneObject` from `java:io.micronaut.context.typescript`.
+
 To create an Informer for non-namespaced resource like `V1ClusterRole`, configure the `@Informer` the same way like it is done for namespaced resource.
 
 The api:kubernetes.client.informer.ResourceEventHandlerConstructorInterceptor[] logic takes care of automated evaluation of the resource `apiGroup` and `resourcePlural` by fetching the API resource details from the Kubernetes API by using https://javadoc.io/doc/io.kubernetes/client-java/latest/io/kubernetes/client/Discovery.html[Discovery]. The API resource discovery can be disabled by: `kubernetes.client.api-discovery.enabled: false`. In the case the discovery is disabled the `resourcePlural` and `apiGroup` needs to be provided manually in the `@Informer` annotation.

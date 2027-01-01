@@ -1,0 +1,18 @@
+plugins {
+    id 'io.micronaut.build.internal.kubernetes-test-suite'
+    id 'io.micronaut.build.internal.typescript'
+}
+
+dependencies {
+    // The annotation processor of the TypeScript sources
+    typescriptCompiler(mnSerde.micronaut.serde.processor)
+
+    testImplementation(platform(mn.micronaut.core.bom))
+    testImplementation("io.micronaut:micronaut-context-typescript")
+    testImplementation(projects.testUtilsTypescript)
+}
+
+// The build plugin compiles every test against Groovy, which these tests do not have as they run
+configurations.testCompileClasspath {
+    exclude(group: "io.micronaut", module: "micronaut-inject-groovy")
+}

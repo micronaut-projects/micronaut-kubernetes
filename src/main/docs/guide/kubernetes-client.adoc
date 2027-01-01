@@ -10,6 +10,9 @@ Then you can simply use Micronaut injection to get configured apis object from p
 
 snippet::io.micronaut.docs.client.MyService[tags="class"]
 
+[.lang-typescript]
+NOTE: This client blocks the thread that calls it. In TypeScript a method that uses it has `@ExecuteOn(TaskExecutors.BLOCKING)`, so it does not hold up the event loop.
+
 ## Authentication
 The Kubernetes client source of authentication options is automatically detected by the https://javadoc.io/static/io.kubernetes/client-java/13.0.1/io/kubernetes/client/util/ClientBuilder.html#standard--[ClientBuilder#standard()],
 specifically:
@@ -46,6 +49,9 @@ The module contains all official Kubernetes API beans in format `<ApiClassName>R
 for example the `CoreV1Api` class is injected as `CoreV1ApiRxClient`.
 
 snippet::io.micronaut.docs.client.rxjava3.MyService[tags="class"]
+
+[.lang-typescript]
+NOTE: TypeScript awaits a `CompletionStage`, so the sample turns the `Single` into one with `toCompletionStage()`.
 
 ### Reactor Reactive Support
 

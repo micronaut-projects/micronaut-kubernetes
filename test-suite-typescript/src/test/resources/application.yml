@@ -1,0 +1,4 @@
+micronaut:
+  application:
+    # the name of the lease of the leader election
+    name: test-suite-typescript

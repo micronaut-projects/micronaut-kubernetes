@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+    id 'io.micronaut.build.internal.common'
+    id 'io.micronaut.build.internal.kubernetes-tests'
+}
+
+dependencies {
+    annotationProcessor(mn.micronaut.inject.java)
+    api(mn.micronaut.inject)
+    api(mnLogging.logback.classic)
+    implementation(mn.jackson.databind)
+    // The version of the JUnit launcher that the build plugin adds to every project
+    testRuntimeOnly(mnTest.micronaut.test.junit5)
+}

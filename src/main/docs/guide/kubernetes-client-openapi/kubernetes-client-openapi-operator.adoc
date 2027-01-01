@@ -20,6 +20,9 @@ snippet::micronaut.operator.ConfigMapReconciler[project-base="examples/example-k
 <5> This is where the idempotent reconciliation logic should be placed. Note that the reconciliation logic is responsible for the update of the resource status.
 <6> The return value of reconciliation method is the api:kubernetes.client.openapi.operator.controller.reconciler.Result[].
 
+[.lang-typescript]
+NOTE: `reconcile` returns its `Result` directly, so in TypeScript it is not `async`. The sample updates the resource with the blocking client, so the method has `@ExecuteOn(TaskExecutors.BLOCKING)`.
+
 The ann:kubernetes.client.openapi.operator.Operator[] annotation provides several configuration options:
 
 .@Operator attributes
@@ -60,6 +63,9 @@ The api:kubernetes.client.openapi.operator.controller.ControllerFactory[]'s `cre
 api:kubernetes.client.openapi.informer.SharedIndexInformer[] instances for the same kubernetes resources in the same namespaces as provided to `createController` methods.
 
 snippet::micronaut.operator.SecretOperator[project-base="examples/example-kubernetes-client-openapi-operator", source="main", tags="class"]
+
+[.lang-typescript]
+NOTE: `@OneObject` makes sure that the informer and the controller are created once. Without it, each event loop has an object of its own for the bean, and creates them again.
 
 Note that informer and controller need to be created before the micronaut context has completed the startup process since those are started by
 api:kubernetes.client.openapi.informer.InformerFactoryLifecycleListener[] and api:kubernetes.client.openapi.operator.controller.ControllersLifecycleListener[].

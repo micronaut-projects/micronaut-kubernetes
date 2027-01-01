@@ -1,0 +1,31 @@
+plugins {
+    id "io.micronaut.build.internal.kubernetes-base"
+    id "java-library"
+    id "io.micronaut.build.internal.typescript"
+}
+
+dependencies {
+    // The annotation processors of the TypeScript sources
+    typescriptCompiler(mnValidation.micronaut.validation.processor)
+    typescriptCompiler(mnSerde.micronaut.serde.processor)
+
+    implementation(platform(mn.micronaut.core.bom))
+    implementation("io.micronaut:micronaut-context-typescript")
+    implementation(mn.micronaut.runtime)
+    implementation(mn.micronaut.http.server.netty)
+    implementation(mnValidation.micronaut.validation)
+    implementation(mnSerde.micronaut.serde.jackson)
+    implementation(mn.micronaut.management)
+    runtimeOnly(mn.snakeyaml)
+
+    testImplementation(projects.testUtilsTypescript)
+    testImplementation(mn.micronaut.http.client)
+    testImplementation(mnTest.micronaut.test.junit5)
+    testRuntimeOnly(mnLogging.logback.classic)
+    testRuntimeOnly(mnTest.junit.jupiter.engine)
+    testRuntimeOnly(mnTest.junit.platform.launcher)
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}

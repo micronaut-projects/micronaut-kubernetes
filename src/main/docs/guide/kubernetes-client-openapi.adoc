@@ -24,6 +24,9 @@ Then you can simply use Micronaut injection to get configured apis object from p
 
 snippet::micronaut.client.PodController[project-base="examples/example-kubernetes-client-openapi", source="main"]
 
+[.lang-typescript]
+NOTE: This client blocks the thread that calls it. In TypeScript a method that uses it has `@ExecuteOn(TaskExecutors.BLOCKING)`, so it does not hold up the event loop.
+
 ### Reactive Client
 
 First you need to add a dependency on the `micronaut-kubernetes-client-openapi-reactor` module:

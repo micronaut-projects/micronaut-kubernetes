@@ -16,6 +16,9 @@ snippet::micronaut.client.secret.SecretResourceEventHandler[project-base="exampl
 <1> The ann:kubernetes.client.openapi.informer.handler.Informer[] annotation defines the Kubernetes resource type and namespace
 <2> The api:kubernetes.client.openapi.informer.handler.ResourceEventHandler[] interface declares method handlers for added, updated and deleted resource
 
+[.lang-typescript]
+NOTE: The informer calls the methods of a TypeScript handler from its own thread and does not wait for a `Promise`, so they are not `async`. Each event loop has an object of its own for a bean. If the handler keeps something in a field that a later call reads, annotate the class with `@OneObject` from `java:io.micronaut.context.typescript`.
+
 To create an Informer for non-namespaced resource like `V1ClusterRole`, configure the `@Informer` with namespace set to `Informer.ALL_NAMESPACES`.
 
 The ann:kubernetes.client.openapi.informer.handler.Informer[] annotation provides several configuration options:
@@ -51,6 +54,9 @@ same Kubernetes resource type within the same namespace will result in throwing 
 Use the bean api:kubernetes.client.openapi.informer.SharedIndexInformerFactory[] to create the api:kubernetes.client.openapi.informer.SharedIndexInformer[] programmatically:
 
 snippet::micronaut.client.configmap.ConfigMapInformer[project-base="examples/example-kubernetes-client-openapi-informer", source="main", tags="class"]
+
+[.lang-typescript]
+NOTE: `@OneObject` makes sure that the informer is created once. Without it, each event loop has an object of its own for the bean, and creates the informer again.
 
 By using the api:kubernetes.client.openapi.informer.SharedIndexInformerFactory[] bean you can also get an existing informer:
 

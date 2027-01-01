@@ -16,6 +16,9 @@ snippet::io.micronaut.docs.operator.ConfigMapResourceReconciler[tags="reconciler
 <5> This is where the idempotent reconciliation logic should be placed. Note that the reconciliation logic is responsible for the update of the resource status stanza.
 <6> The return value of reconciliation method is the https://javadoc.io/doc/io.kubernetes/client-java-extended/latest/io/kubernetes/client/extended/controller/reconciler/Result.html[Result].
 
+[.lang-typescript]
+NOTE: `reconcile` returns its `Result` directly, so in TypeScript it is not `async`. If it calls a client that blocks, annotate it with `@ExecuteOn(TaskExecutors.BLOCKING)`.
+
 The ann:kubernetes.client.operator.Operator[] annotation provides several configuration options:
 
 .@Operator attributes

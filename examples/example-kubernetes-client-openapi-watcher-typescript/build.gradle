@@ -1,0 +1,11 @@
+plugins {
+    id 'io.micronaut.build.internal.kubernetes-typescript-examples'
+}
+
+dependencies {
+    implementation(projects.micronautKubernetesClientOpenapiWatcher)
+
+    // The Java helper of the test is processed by javac
+    testAnnotationProcessor(platform(mn.micronaut.core.bom))
+    testAnnotationProcessor(mn.micronaut.inject.java)
+}
