@@ -1,0 +1,18 @@
+plugins {
+    id 'io.micronaut.build.internal.kubernetes-module'
+}
+
+micronautBuild {
+    binaryCompatibility {
+        enabledAfter('9.2.0')
+    }
+}
+
+dependencies {
+    annotationProcessor(mn.micronaut.inject.java)
+    implementation(mn.micronaut.context)
+
+    testAnnotationProcessor(mn.micronaut.inject.java)
+    testImplementation(mn.micronaut.inject.groovy)
+    testImplementation(mnTest.micronaut.test.spock)
+}
