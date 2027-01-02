@@ -467,9 +467,10 @@ class OperatorSpec extends K3sContainerSpec {
     @Requires(property = 'spec.filter', value = 'IncludeOnlyFilter')
     private static class OnUpdate implements BiPredicate<KubernetesObject, KubernetesObject> {
         @Override
-        boolean test(KubernetesObject kubernetesObject, KubernetesObject kubernetesObject2) {
-            return Objects.equals(NAMESPACE_NAME_1, kubernetesObject.getMetadata().getNamespace())
-                    && Objects.equals(SECRET_NAME_11, kubernetesObject.getMetadata().getName())
+        boolean test(KubernetesObject previous, KubernetesObject current) {
+            return Objects.equals(NAMESPACE_NAME_1, current.metadata.namespace)
+                    && Objects.equals(SECRET_NAME_11, current.metadata.name)
+                    && previous.metadata.resourceVersion != current.metadata.resourceVersion
         }
     }
 

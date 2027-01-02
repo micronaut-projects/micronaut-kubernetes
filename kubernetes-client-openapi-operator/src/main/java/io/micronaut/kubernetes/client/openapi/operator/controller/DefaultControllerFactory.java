@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +45,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -169,7 +171,14 @@ final class DefaultControllerFactory implements ControllerFactory {
                 LOG.trace("Starting controller {}", name);
                 try {
                     startController(controllerHolder, session);
-                } catch (Exception e) {
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    if (leadershipSession.get() == session) {
+                        LOG.error("Startup of controller '{}' was interrupted", name, e);
+                    } else {
+                        LOG.debug("Startup of controller '{}' was cancelled after leadership loss", name, e);
+                    }
+                } catch (RuntimeException e) {
                     LOG.error("Failed to start controller {}", name, e);
                 }
             });
@@ -217,47 +226,13 @@ final class DefaultControllerFactory implements ControllerFactory {
         return handler;
     }
 
-    private <ApiType extends KubernetesObject> void startController(ControllerHolder<ApiType> controllerHolder, Object session) {
-        if (leadershipSession.get() != session) {
+    private <ApiType extends KubernetesObject> void startController(ControllerHolder<ApiType> controllerHolder, Object session) throws InterruptedException {
+        if (leadershipSession.get() != session || !awaitInformerSync(controllerHolder, session)) {
             return;
         }
-        Map<InformerKey<ApiType>, ControllerResourceEventHandler<ApiType>> resourceEventHandlers = controllerHolder.resourceEventHandlers;
-
-        // wait on informers to get synced before enabling resource handlers and starting controller
-        List<InformerKey<ApiType>> notSyncedInformers = getNotSyncedInformers(resourceEventHandlers);
-        long waitLimit = System.currentTimeMillis() + operatorConfiguration.getReadyTimeout().toMillis();
-        while (!notSyncedInformers.isEmpty() && waitLimit > System.currentTimeMillis()) {
-            if (leadershipSession.get() != session) {
-                return;
-            }
-            try {
-                long checkInterval = operatorConfiguration.getReadyCheckInternal().toMillis();
-                LOG.trace("Waiting {}ms on informer to get synced", checkInterval);
-                Thread.sleep(checkInterval);
-            } catch (InterruptedException e) {
-                if (leadershipSession.get() != session) {
-                    LOG.debug("Controller '{}' startup cancelled after leadership was lost",
-                        controllerHolder.controller.getName(), e);
-                } else {
-                    LOG.error("The thread waiting on informers to be synced has been interrupted. Controller '{}' has not been started",
-                        controllerHolder.controller.getName(), e);
-                }
-                Thread.currentThread().interrupt();
-                return;
-            }
-            notSyncedInformers = getNotSyncedInformers(resourceEventHandlers);
-        }
-
-        if (leadershipSession.get() != session) {
-            LOG.debug("Controller '{}' startup cancelled after leadership was lost", controllerHolder.controller.getName());
-            return;
-        }
-
-        if (!notSyncedInformers.isEmpty()) {
-            LOG.error("Timed out waiting on following informers to be synced: {}. Controller '{}' has not been started. " +
-                    "Consider increasing 'kubernetes.client.operator.ready-timeout' value",
-                notSyncedInformers, controllerHolder.controller.getName());
-            return;
+        var resourceEventHandlers = controllerHolder.resourceEventHandlers;
+        for (var handler : resourceEventHandlers.values()) {
+            handler.awaitPendingWrites();
         }
 
         // Activation and shutdown must be serialized so leadership cannot be lost between
@@ -267,14 +242,54 @@ final class DefaultControllerFactory implements ControllerFactory {
                 return;
             }
             controllerHolder.controller.run();
-            for (InformerKey<ApiType> informerKey : resourceEventHandlers.keySet()) {
-                resourceEventHandlers.get(informerKey).enable();
-                SharedIndexInformer<ApiType> informer = getInformer(informerKey);
-                if (informer != null) {
-                    informer.resyncListeners();
-                }
+            resourceEventHandlers.values().forEach(handler -> handler.enable(session));
+        }
+
+        // The informer may have delivered the initial list before this controller became leader.
+        // Replay only to this controller, outside the lifecycle lock since filters are user code.
+        replayCachedResources(resourceEventHandlers, session);
+    }
+
+    private <ApiType extends KubernetesObject> void replayCachedResources(
+        Map<InformerKey<ApiType>, ControllerResourceEventHandler<ApiType>> resourceEventHandlers, Object session) {
+        var retries = new ArrayDeque<BooleanSupplier>();
+        for (var entry : resourceEventHandlers.entrySet()) {
+            if (leadershipSession.get() != session) {
+                return;
+            }
+            SharedIndexInformer<ApiType> informer = getInformer(entry.getKey());
+            if (informer != null) {
+                retries.addAll(entry.getValue().replay(session, informer.getIndexer()));
             }
         }
+        while (!retries.isEmpty() && leadershipSession.get() == session) {
+            BooleanSupplier retry = retries.removeFirst();
+            if (!retry.getAsBoolean()) {
+                retries.addLast(retry);
+            }
+        }
+    }
+
+    private <ApiType extends KubernetesObject> boolean awaitInformerSync(ControllerHolder<ApiType> holder, Object session) throws InterruptedException {
+        var notSynced = getNotSyncedInformers(holder.resourceEventHandlers);
+        long waitLimit = System.currentTimeMillis() + operatorConfiguration.getReadyTimeout().toMillis();
+        while (!notSynced.isEmpty() && System.currentTimeMillis() < waitLimit && leadershipSession.get() == session) {
+            long checkInterval = operatorConfiguration.getReadyCheckInternal().toMillis();
+            LOG.trace("Waiting {}ms on informer to get synced", checkInterval);
+            Thread.sleep(checkInterval);
+            notSynced = getNotSyncedInformers(holder.resourceEventHandlers);
+        }
+        if (leadershipSession.get() != session) {
+            LOG.debug("Controller '{}' startup cancelled after leadership was lost", holder.controller.getName());
+            return false;
+        }
+        if (!notSynced.isEmpty()) {
+            LOG.error("Timed out waiting on following informers to be synced: {}. Controller '{}' has not been started. " +
+                    "Consider increasing 'kubernetes.client.operator.ready-timeout' value",
+                notSynced, holder.controller.getName());
+            return false;
+        }
+        return true;
     }
 
     private <ApiType extends KubernetesObject> List<InformerKey<ApiType>> getNotSyncedInformers(

@@ -66,6 +66,8 @@ api:kubernetes.client.openapi.informer.InformerFactoryLifecycleListener[] and ap
 
 Controllers created programmatically or via the ann:kubernetes.client.openapi.operator.Operator[] annotation are running only on the leader instance.
 The leader instance is selected by the leader election background job.
+Each time an instance acquires leadership, its controllers apply `onAddFilter` to resources already in the informer cache and enqueue those that pass for reconciliation.
+Later updates and periodic resyncs of cached resources use `onUpdateFilter`.
 
 == Leader election
 
